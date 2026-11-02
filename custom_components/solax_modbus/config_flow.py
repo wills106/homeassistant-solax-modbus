@@ -54,6 +54,7 @@ from .const import (
     CONF_READ_EPS,
     CONF_READ_GEN,
     CONF_READ_PM,
+    CONF_READ_SETTINGS,
     CONF_READ_VPP,
     CONF_SCAN_INTERVAL_FAST,
     CONF_SCAN_INTERVAL_MEDIUM,
@@ -79,6 +80,7 @@ from .const import (
     DEFAULT_READ_EPS,
     DEFAULT_READ_GEN,
     DEFAULT_READ_PM,
+    DEFAULT_READ_SETTINGS,
     DEFAULT_READ_VPP,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_SERIAL_PORT,
@@ -177,6 +179,7 @@ CONFIG_SCHEMA = vol.Schema(
         vol.Optional(CONF_READ_VPP, default=DEFAULT_READ_VPP): bool,
         vol.Optional(CONF_READ_EMS, default=DEFAULT_READ_EMS): bool,
         vol.Optional(CONF_READ_DATAHUB, default=DEFAULT_READ_DATAHUB): bool,
+        vol.Optional(CONF_READ_SETTINGS, default=DEFAULT_READ_SETTINGS): bool,
         vol.Optional(CONF_TIME_OUT, default=DEFAULT_TIME_OUT): int,
         vol.Optional(CONF_MODBUS_REQUEST_SUMMARY_INTERVAL, default=DEFAULT_MODBUS_REQUEST_SUMMARY_INTERVAL): vol.All(
             vol.Coerce(int), vol.Range(min=0)
@@ -208,6 +211,7 @@ OPTION_SCHEMA = vol.Schema(
         vol.Optional(CONF_READ_VPP, default=DEFAULT_READ_VPP): bool,
         vol.Optional(CONF_READ_EMS, default=DEFAULT_READ_EMS): bool,
         vol.Optional(CONF_READ_DATAHUB, default=DEFAULT_READ_DATAHUB): bool,
+        vol.Optional(CONF_READ_SETTINGS, default=DEFAULT_READ_SETTINGS): bool,
         vol.Optional(CONF_TIME_OUT, default=DEFAULT_TIME_OUT): int,
         vol.Optional(CONF_MODBUS_REQUEST_SUMMARY_INTERVAL, default=DEFAULT_MODBUS_REQUEST_SUMMARY_INTERVAL): vol.All(
             vol.Coerce(int), vol.Range(min=0)
@@ -459,6 +463,8 @@ async def _option_schema(handler: SchemaCommonFlowHandler) -> vol.Schema:
             hidden.add(CONF_READ_EMS)
         if not _plugin_supports_device_group(plugin, "datahub"):
             hidden.add(CONF_READ_DATAHUB)
+        if not _plugin_supports_device_group(plugin, "settings"):
+            hidden.add(CONF_READ_SETTINGS)
     schema = {marker: value for marker, value in OPTION_SCHEMA.schema.items() if getattr(marker, "schema", None) not in hidden}
     if _legacy_core_selected(handler):
         interface = next(marker for marker in schema if getattr(marker, "schema", None) == CONF_INTERFACE)
