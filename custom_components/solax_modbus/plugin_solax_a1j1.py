@@ -1,6 +1,5 @@
 import logging
 from dataclasses import dataclass
-from time import time
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
@@ -37,8 +36,6 @@ from custom_components.solax_modbus.const import (
     BaseModbusNumberEntityDescription,
     BaseModbusSelectEntityDescription,
     BaseModbusSensorEntityDescription,
-    autorepeat_remaining,
-    autorepeat_stop,
     plugin_base,
     value_function_gen4time,
     value_function_rtc,
@@ -137,92 +134,6 @@ class SolaXA1J1ModbusSensorEntityDescription(BaseModbusSensorEntityDescription):
 
 
 # ====================================== Computed value functions  =================================================
-
-
-def value_function_remotecontrol_recompute(initval: int, descr: Any, datadict: dict[str, Any]) -> list[tuple[str, Any]]:
-    power_control = datadict.get("remotecontrol_power_control", "Disabled")
-    set_type = datadict.get("remotecontrol_set_type", "Set")  # other options did not work
-    target = datadict.get("remotecontrol_active_power", 0)
-    reactive_power = datadict.get("remotecontrol_reactive_power", 0)
-    rc_duration = datadict.get("remotecontrol_duration", 20)
-    ap_up = datadict.get("active_power_upper", 0)
-    ap_lo = datadict.get("active_power_lower", 0)
-    reap_up = datadict.get("reactive_power_upper", 0)
-    reap_lo = datadict.get("reactive_power_lower", 0)
-    import_limit = datadict.get("remotecontrol_import_limit", 20000)
-    meas = datadict.get("measured_power", 0)
-    pv = datadict.get("pv_power_total", 0)
-    houseload_nett = datadict.get("inverter_power", 0) - meas
-    houseload_brut = pv - datadict.get("battery_power_charge", 0) - meas
-    if power_control == "Enabled Power Control":
-        ap_target = target
-    elif power_control == "Enabled Grid Control":  # alternative computation for Power Control
-        if target < 0:
-            ap_target = target - houseload_nett  # subtract house load
-        else:
-            ap_target = target - houseload_brut
-        power_control = "Enabled Power Control"
-    elif power_control == "Enabled Self Use":  # alternative computation for Power Control
-        ap_target = 0 - houseload_nett  # subtract house load
-        power_control = "Enabled Power Control"
-    elif power_control == "Enabled Battery Control":  # alternative computation for Power Control
-        ap_target = target - pv  # subtract house load and pv
-        power_control = "Enabled Power Control"
-    elif power_control == "Enabled Feedin Priority":  # alternative computation for Power Control
-        if pv > houseload_nett:
-            ap_target = 0 - pv + (houseload_brut - houseload_nett) * 1.20  # 0 - pv + (houseload_brut - houseload_nett)
-        else:
-            ap_target = 0 - houseload_nett
-        power_control = "Enabled Power Control"
-    elif power_control == "Enabled No Discharge":  # alternative computation for Power Control
-        if pv <= houseload_nett:
-            ap_target = 0 - pv + (houseload_brut - houseload_nett)  # 0 - pv + (houseload_brut - houseload_nett)
-        else:
-            ap_target = 0 - houseload_nett
-        power_control = "Enabled Power Control"
-    elif power_control == "Disabled":
-        ap_target = target
-    old_ap_target = ap_target
-    ap_target = min(ap_target, import_limit - houseload_brut)
-    # _LOGGER.warning(f"peak shaving: old_ap_target:{old_ap_target} new ap_target:{ap_target} max: {import_limit-houseload} min:{-export_limit-houseload}")
-    if old_ap_target != ap_target:
-        _LOGGER.debug("peak shaving: old_ap_target:%s new ap_target:%s max: %s", old_ap_target, ap_target, import_limit - houseload_brut)
-    res = [
-        (
-            "remotecontrol_power_control",
-            power_control,
-        ),
-        (
-            "remotecontrol_set_type",
-            set_type,
-        ),
-        (
-            "remotecontrol_active_power",
-            max(min(ap_up, ap_target), ap_lo),
-        ),
-        (
-            "remotecontrol_reactive_power",
-            max(min(reap_up, reactive_power), reap_lo),
-        ),
-        (
-            "remotecontrol_duration",
-            rc_duration,
-        ),
-    ]
-    if power_control == "Disabled":
-        autorepeat_stop(datadict, descr.key)
-    _LOGGER.debug("Evaluated remotecontrol_trigger: corrected/clamped values: %s", res)
-    return res
-
-
-def value_function_remotecontrol_autorepeat_remaining(initval: int, descr: Any, datadict: dict[str, Any]) -> int:
-    return autorepeat_remaining(datadict, "remotecontrol_trigger", time())
-
-
-# for testing prevent_update only
-# def value_function_test_prevent(initval, descr, datadict):
-#    _LOGGER.warning(f"succeeded test prevent_update - datadict: {datadict['dummy_timed_charge_start_h']}")
-#    return  None
 
 
 # ================================= Button Declarations ============================================================
