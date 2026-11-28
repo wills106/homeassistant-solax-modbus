@@ -13899,7 +13899,7 @@ class solax_plugin(plugin_base):
                     number_entity._attr_native_max_value = system_limit_w
                     if (
                         number_entity.entity_description.native_min_value != -system_limit_w
-                        and number_entity.entity_description.native_max_value != system_limit_w
+                        or number_entity.entity_description.native_max_value != system_limit_w
                     ):
                         number_entity.entity_description = replace(
                             number_entity.entity_description,

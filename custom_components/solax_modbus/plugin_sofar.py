@@ -4462,7 +4462,7 @@ class sofar_plugin(plugin_base):
             if number_entity:
                 number_entity._attr_native_min_value = 0
                 number_entity._attr_native_max_value = system_limit_w
-                if number_entity.entity_description.native_min_value != 0 and number_entity.entity_description.native_max_value != system_limit_w:
+                if number_entity.entity_description.native_min_value != 0 or number_entity.entity_description.native_max_value != system_limit_w:
                     number_entity.entity_description = replace(
                         number_entity.entity_description,
                         native_min_value=0,
