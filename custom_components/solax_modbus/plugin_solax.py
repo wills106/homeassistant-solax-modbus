@@ -13934,11 +13934,12 @@ class solax_plugin(plugin_base):
                             native_max_value=new_max_export,
                         )
                         descriptors_changed = True
-                        _LOGGER.info("local data update callback for entity: %s new limit: %s", key, new_max_export)
+                    _LOGGER.info("local data update callback for entity: %s new limit: %s", key, new_max_export)
 
         # If we changed any descriptors, we must mark the hubs blocks as changed to ensure
         # the replacement entity descriptors are loaded into the blocks.
         if descriptors_changed:
+            _LOGGER.info("local data update callback updated entity descriptions. Requested rebuild of polling blocks.")
             hub.blocks_changed = True
         return False
 

@@ -4474,6 +4474,7 @@ class sofar_plugin(plugin_base):
         # If we changed any descriptors, we must mark the hubs blocks as changed to ensure
         # the replacement entity descriptors are loaded into the blocks.
         if descriptors_changed:
+            _LOGGER.info("local data update callback updated entity descriptions. Requested rebuild of polling blocks.")
             hub.blocks_changed = True
         return True
 
