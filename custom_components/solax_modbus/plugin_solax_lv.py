@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from time import time
 from typing import Any
 
@@ -2419,90 +2419,6 @@ class solax_lv_plugin(plugin_base):
 
     def getHardwareVersion(self, new_data: dict[str, Any]) -> str | None:
         return new_data.get("hardware_version", None)
-
-    def localDataCallback(self, hub: Any) -> bool:
-        # adapt the read scales for export_control_user_limit if exception is configured
-        # only called after initial polling cycle and subsequent modifications to local data
-        _LOGGER.info("local data update callback")
-
-        config_scale_entity = hub.numberEntities.get("config_export_control_limit_readscale")
-        if config_scale_entity and config_scale_entity.enabled:
-            new_read_scale = hub.data.get("config_export_control_limit_readscale")
-            if new_read_scale is not None:
-                _LOGGER.info("local data update callback for read_scale: %s enabled: %s", new_read_scale, config_scale_entity.enabled)
-                number_entity = hub.numberEntities.get("export_control_user_limit")
-                sensor_entity = hub.sensorEntities.get("export_control_user_limit")
-                if number_entity:
-                    number_entity.entity_description = replace(
-                        number_entity.entity_description,
-                        read_scale=new_read_scale,
-                    )
-                if sensor_entity:
-                    sensor_entity.entity_description = replace(
-                        sensor_entity.entity_description,
-                        read_scale=new_read_scale,
-                    )
-
-        # For parallel mode Master inverters, use inverter_power_kw for remote control limits
-        # This allows proper ±limits for multi-inverter systems (e.g., 3× 15kW = ±45kW)
-        parallel_setting = hub.data.get("parallel_setting", "Free")
-        if parallel_setting == "Master":
-            # Use inverter_power_kw (total system capacity) for remote control limits
-            system_limit_w = hub.inverterPowerKw * 1000  # Convert kW to W
-            for key in ["remotecontrol_active_power", "remotecontrol_import_limit"]:
-                number_entity = hub.numberEntities.get(key)
-                if number_entity:
-                    # remotecontrol_active_power uses ±limits, import_limit uses 0 to +limit
-                    if key == "remotecontrol_import_limit":
-                        number_entity._attr_native_min_value = 0
-                        number_entity._attr_native_max_value = system_limit_w
-                        number_entity.entity_description = replace(
-                            number_entity.entity_description,
-                            native_min_value=0,
-                            native_max_value=system_limit_w,
-                        )
-                        _LOGGER.info("Parallel Master: Set %s limits to 0-%sW (inverter_power_kw=%skW)", key, system_limit_w, hub.inverterPowerKw)
-                    else:
-                        number_entity._attr_native_min_value = -system_limit_w
-                        number_entity._attr_native_max_value = system_limit_w
-                        number_entity.entity_description = replace(
-                            number_entity.entity_description,
-                            native_min_value=-system_limit_w,
-                            native_max_value=system_limit_w,
-                        )
-                        _LOGGER.info("Parallel Master: Set %s limits to ±%sW (inverter_power_kw=%skW)", key, system_limit_w, hub.inverterPowerKw)
-
-        # For single inverters or if config_max_export is enabled, use config_max_export.
-        # Parallel Master remote-control limits are handled above using total system power,
-        # but export_control_user_limit still needs the configured max export range.
-        parallel_master_remotecontrol_keys = {
-            "remotecontrol_active_power",
-            "remotecontrol_import_limit",
-        }
-        config_maxexport_entity = hub.numberEntities.get("config_max_export")
-        if config_maxexport_entity and config_maxexport_entity.enabled:
-            new_max_export = hub.data.get("config_max_export")
-            if new_max_export is not None:
-                for key in [
-                    "remotecontrol_active_power",
-                    "remotecontrol_import_limit",
-                    "export_control_user_limit",
-                    "generator_max_charge",
-                ]:
-                    number_entity = hub.numberEntities.get(key)
-                    if not number_entity:
-                        continue
-                    if parallel_setting == "Master" and key in parallel_master_remotecontrol_keys:
-                        continue
-                    number_entity._attr_native_max_value = new_max_export
-                    # update description also, not sure whether needed or not
-                    number_entity.entity_description = replace(
-                        number_entity.entity_description,
-                        native_max_value=new_max_export,
-                    )
-                    _LOGGER.info("local data update callback for entity: %s new limit: %s", key, new_max_export)
-
-        return False
 
 
 # Energy Dashboard Virtual Device mapping
