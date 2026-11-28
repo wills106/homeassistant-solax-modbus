@@ -26,6 +26,7 @@ def make_hub(parallel_setting: str, inverter_power_kw: int) -> Any:
         data={"parallel_masterslave": parallel_setting},
         inverterPowerKw=inverter_power_kw,
         numberEntities={"feedin_max_power": MockNumberEntity()},
+        blocks_changed=False,
     )
 
 
@@ -39,6 +40,7 @@ def test_parallel_master_uses_total_system_power_for_feedin_limit() -> None:
     assert entity._attr_native_max_value == 40000
     assert entity.entity_description.native_min_value == 0
     assert entity.entity_description.native_max_value == 40000
+    assert hub.blocks_changed is True
 
 
 def test_single_or_slave_inverter_keeps_existing_feedin_limit() -> None:
@@ -49,3 +51,4 @@ def test_single_or_slave_inverter_keeps_existing_feedin_limit() -> None:
     entity = hub.numberEntities["feedin_max_power"]
     assert entity._attr_native_max_value == 20000
     assert entity.entity_description.native_max_value == 20000
+    assert hub.blocks_changed is False
