@@ -3,9 +3,12 @@
 The existing `_direct` entities send one-shot VPP commands. They do not start
 the integration's autorepeat controller.
 
-The autorepeat entities appear in the `Remote Control` device group, and have
-friendly names which begin with `Direct (Mode x)`. 
-Any beginning with `Auto (Mode x)` are unused for direct control purposes.
+The direct entities appear in the `Remote Control Direct` device group and have 
+`(Mode x)` in their name to indicate which sub-mode they apply to.
+
+Any within the `Remote Control Auto` group are unused for direct purposes.
+
+You should only use one type of VPP - never mix auto-repeat and direct modes.
 
 ## Operation
 

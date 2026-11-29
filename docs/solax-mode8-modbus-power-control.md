@@ -3,8 +3,11 @@
 This page describes features that will appear in the near future.
 Not to be confused with the `remotecontrol_xxx_direct` approach.
 
-The autorepeat entities appear in the `Remote Control` device group, and have friendly names which begin with `Auto (Mode 8)`. 
-Any beginning with `Direct (Mode x)` are unused for auto-repeat purposes.
+The autorepeat entities appear in the `Remote Control Auto` device group and have `(Mode 8)` in their name.
+
+Any within the `Remote Control Direct` group are unused for auto-repeat purposes.
+
+You should only use one type of VPP - never mix auto-repeat and direct modes.
 
 ## Why use Modbus power control?
 
@@ -13,7 +16,7 @@ The Modbus power control commands (`remotecontrol_xxx`) are not stored in EEPROM
 An external task or process could interact with the integration every few seconds, but this might cause an unnecessary overhead.
 Fortunately, this integration has an autorepeat option that makes these commands as easy to use as the normal power control parameters.
 
-SolaX has documented the remotecontrol commands for Gen4 (and higher) in this KB document: [KB document: SolaX_VPP function Definition of ESS]( https://kb.solaxpower.com/solution/detail/2c9fa4148ecd09eb018edf67a87b01d2)
+SolaX has documented the remotecontrol commands for Gen4 (and higher) in this KB document: [KB document: SolaX_VPP function Definition of ESS](https://kb.solaxpower.com/solution/detail/2c9fa4148ecd09eb018edf67a87b01d2)
 In this page, we focus on the mode 8 type of remotecontrol. This mode 8 is capable of limiting the PV power, a feature that is interesting in times of negative injection or consumption prices. 
 
 
