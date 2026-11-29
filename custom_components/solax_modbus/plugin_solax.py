@@ -1221,6 +1221,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         max_charge_soc = datadict.get("battery_charge_upper_soc", 100)
 
         # Local copies
+        pushmode_bias = pushmode_power  # Use requested push power as a bias for the battery charge rate (e.g. to allow trickle charge)
         pvlimit = setpvlimit
         pushmode_power = 0  # +ve = discharge, -ve = charge
 
@@ -1282,6 +1283,9 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             pushmode_power = 0
 
             _LOGGER.debug("[Mode8 No-Discharge] deficit: deficit=%sW hold-soc=%s%% -> push=0W", deficit, battery_capacity)
+
+        # Apply the user bias. This is a fixed constant so is applied after the target is calculated.
+        pushmode_power = pushmode_power + pushmode_bias
 
         # Final debug and state
         net_flow = min(pvlimit, pv) + grid_balance + pushmode_power
