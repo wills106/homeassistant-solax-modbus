@@ -2119,7 +2119,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         value_function=value_function_sync_rtc,
     ),
     SolaxModbusButtonEntityDescription(
-        name="Auto (Mode 1) - Trigger",
+        name="Trigger (Mode 1)",
         key="remotecontrol_trigger",
         device_group="vpp",
         register=0x7C,
@@ -2151,7 +2151,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         autorepeat_cadence=("measured_power", "pv_power_total", "inverter_power", "pm_total_inverter_power"),
     ),
     SolaxModbusButtonEntityDescription(
-        name="Auto (Mode 8) - Trigger",
+        name="Trigger (Mode 8)",
         key="powercontrolmode8_trigger",
         device_group="vpp",
         register=0xA0,
@@ -2519,7 +2519,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
     #
     ###
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 1) - Active Power",
+        name="Active Power (Mode 1)",
         key="remotecontrol_active_power",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
@@ -2536,7 +2536,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 1) - Reactive Power",
+        name="Reactive Power (Mode 1)",
         key="remotecontrol_reactive_power",
         device_group="vpp",
         register_data_type=REGISTER_S32,
@@ -2552,7 +2552,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 1) - Command Duration",  # Must be set to > poll interval and < safety timeout.
+        name="Command Duration (Mode 1)",  # Must be set to > poll interval and < safety timeout.
         key="remotecontrol_duration",
         device_group="vpp",
         register_data_type=REGISTER_U16,
@@ -2568,7 +2568,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 1/8) - Total Run Time",
+        name="Total Run Time (Mode 1/8)",
         key="remotecontrol_autorepeat_duration",
         device_group="vpp",
         register_data_type=REGISTER_U16,
@@ -2584,7 +2584,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 1/8) - Import Limit",
+        name="Import Limit (Mode 1/8)",
         key="remotecontrol_import_limit",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
@@ -2600,7 +2600,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 8) - PV Power Limit",
+        name="PV Power Limit (Mode 8)",
         key="remotecontrol_pv_power_limit",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
@@ -2616,7 +2616,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 8) - Push Power",
+        name="Push Power (Mode 8)",
         key="remotecontrol_push_mode_power_8_9",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
@@ -2632,7 +2632,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 8) - Battery Charge Limit",
+        name="Battery Charge Limit (Mode 8)",
         key="export_first_battery_charge_limit_8_9",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
@@ -2647,7 +2647,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 8) - Target SOC",
+        name="Target SOC (Mode 8)",
         key="remotecontrol_target_soc_8_9",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
@@ -2663,7 +2663,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 8) - Minimum SOC",
+        name="Minimum SOC (Mode 8)",
         key="remotecontrol_minimum_soc_8_9",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
@@ -2679,7 +2679,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 8) - Filter Smoothing Factor",
+        name="Filter Smoothing Factor (Mode 8)",
         key="remotecontrol_smoothing_factor",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
@@ -2693,7 +2693,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Auto (Mode 1/8) - Safety Timeout",
+        name="Safety Timeout (Mode 1/8)",
         key="remotecontrol_timeout",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
@@ -3485,7 +3485,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
     #
     #####
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 1) - Active Power",
+        name="Active Power (Mode 1)",
         key="remotecontrol_active_power_direct",
         register_data_type=REGISTER_S32,
         fmt="i",
@@ -3504,7 +3504,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 1) - Reactive Power",
+        name="Reactive Power (Mode 1)",
         key="remotecontrol_reactive_power_direct",
         register_data_type=REGISTER_S32,
         fmt="i",
@@ -3522,7 +3522,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 1) - Duration",
+        name="Duration (Mode 1)",
         key="remotecontrol_duration_direct",
         register_data_type=REGISTER_U16,
         fmt="i",
@@ -3540,7 +3540,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 3) - Target SOC",
+        name="Target SOC (Mode 3)",
         key="remotecontrol_target_soc_direct",
         device_group="vpp_direct",
         register=0x83,
@@ -3556,7 +3556,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 2) - Target Energy",
+        name="Target Energy (Mode 2)",
         key="remotecontrol_target_energy_direct",
         register_data_type=REGISTER_U32,
         fmt="i",
@@ -3574,7 +3574,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 2/3) - Charge/Discharge Power",
+        name="Charge/Discharge Power (Mode 2/3)",
         key="remotecontrol_charge_discharge_power_direct",
         register_data_type=REGISTER_S32,
         fmt="i",
@@ -3594,7 +3594,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 1-7) - Timeout",
+        name="Timeout (Mode 1-7)",
         key="remotecontrol_timeout_direct",
         register_data_type=REGISTER_U16,
         fmt="i",
@@ -3612,7 +3612,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 4) - Push Mode Power",
+        name="Push Mode Power (Mode 4)",
         key="remotecontrol_push_mode_power_direct",
         register_data_type=REGISTER_S32,
         fmt="i",
@@ -3630,7 +3630,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 8/9) - PV Power Limit",
+        name="PV Power Limit (Mode 8/9)",
         key="remotecontrol_pv_power_limit_direct",
         register_data_type=REGISTER_U32,
         fmt="i",
@@ -3648,7 +3648,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 8/9) - Push Power",
+        name="Push Power (Mode 8/9)",
         key="remotecontrol_push_mode_power_8_9_direct",
         register_data_type=REGISTER_S32,
         fmt="i",
@@ -3666,7 +3666,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 8) - Timeout",
+        name="Timeout (Mode 8)",
         key="remotecontrol_timeout_8_direct",
         register_data_type=REGISTER_U16,
         fmt="i",
@@ -3684,7 +3684,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 9) - Target SOC",
+        name="Target SOC (Mode 9)",
         key="remotecontrol_target_soc_9_direct",
         device_group="vpp_direct",
         register=0xA6,
@@ -3701,7 +3701,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Direct (Mode 9) - Timeout",
+        name="Timeout (Mode 9)",
         key="remotecontrol_timeout_9_direct",
         register_data_type=REGISTER_U16,
         fmt="i",
@@ -4134,7 +4134,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
     #
     ###
     SolaxModbusSelectEntityDescription(
-        name="Auto (Mode 1) - Power Control Mode",
+        name="Power Control Mode (Mode 1)",
         key="remotecontrol_power_control",
         device_group="vpp",
         register_data_type=REGISTER_U16,
@@ -4155,7 +4155,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
         icon="mdi:transmission-tower",
     ),
     SolaxModbusSelectEntityDescription(
-        name="Auto (Mode 1/8) - Set Type",
+        name="Set Type (Mode 1/8)",
         key="remotecontrol_set_type",
         device_group="vpp",
         register_data_type=REGISTER_U16,
@@ -4169,7 +4169,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
         icon="mdi:transmission-tower",
     ),
     SolaxModbusSelectEntityDescription(
-        name="Auto (Mode 8) - Power Control Mode",
+        name="Power Control Mode (Mode 8)",
         key="remotecontrol_power_control_mode",
         device_group="vpp",
         register_data_type=REGISTER_U16,
@@ -4190,7 +4190,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
         icon="mdi:transmission-tower",
     ),
     SolaxModbusSelectEntityDescription(
-        name="Auto (Mode 8) - Next Motion",
+        name="Next Motion (Mode 8)",
         key="remotecontrol_timeout_next_motion",
         device_group="vpp",
         register_data_type=REGISTER_U16,
@@ -4521,7 +4521,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
     #
     #####
     SolaxModbusSelectEntityDescription(
-        name="Direct (Mode 1-7) - Control Mode",
+        name="Control Mode (Mode 1-7)",
         key="modbus_power_control_direct",
         device_group="vpp_direct",
         register=0x7C,
@@ -4542,7 +4542,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
         icon="mdi:transmission-tower",
     ),
     SolaxModbusSelectEntityDescription(
-        name="Direct (Mode 1-7) - Target Set Type",
+        name="Target Set Type (Mode 1-7)",
         key="remote_control_target_set_type_direct",
         device_group="vpp_direct",
         register=0x7D,
@@ -4557,7 +4557,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
         icon="mdi:transmission-tower",
     ),
     SolaxModbusSelectEntityDescription(
-        name="Direct (Mode 8/9) - Control Mode",
+        name="Control Mode (Mode 8/9)",
         key="remote_control_power_control_mode_direct",
         device_group="vpp_direct",
         register=0xA0,
@@ -4573,7 +4573,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
         icon="mdi:transmission-tower",
     ),
     SolaxModbusSelectEntityDescription(
-        name="Direct (Mode 8/9) - Target Set Type",
+        name="Target Set Type (Mode 8/9)",
         key="power_control_mode_target_set_type_direct",
         device_group="vpp_direct",
         register=0xA1,
@@ -4588,7 +4588,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
         icon="mdi:transmission-tower",
     ),
     SolaxModbusSelectEntityDescription(
-        name="Direct (Mode 8) - Next Motion",
+        name="Next Motion (Mode 8)",
         key="remotecontrol_next_motion_8_direct",
         device_group="vpp_direct",
         register=0xA7,
@@ -4603,7 +4603,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
         register_data_type=REGISTER_U16,
     ),
     SolaxModbusSelectEntityDescription(
-        name="Direct (Mode 9) - Next Motion",
+        name="Next Motion (Mode 9)",
         key="remotecontrol_next_motion_9_direct",
         device_group="vpp_direct",
         register=0xA8,
@@ -10883,7 +10883,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         icon="mdi:home-lightning-bolt",
     ),
     SolaXModbusSensorEntityDescription(
-        name="Auto (Mode 1/8) - Run Time Remaining",
+        name="Run Time Remaining (Mode 1/8)",
         key="remotecontrol_autorepeat_remaining",
         native_unit_of_measurement=UnitOfTime.SECONDS,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10895,7 +10895,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         icon="mdi:home-clock",
     ),
     SolaXModbusSensorEntityDescription(
-        name="Auto (Mode 1) - Current Inverter Power",
+        name="Current Inverter Power (Mode 1)",
         key="remotecontrol_current_inverter_power",
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10909,7 +10909,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         suggested_display_precision=0,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Auto (Mode 8) - Current PV Limit",
+        name="Current PV Limit (Mode 8)",
         key="remotecontrol_current_pv_power_limit",
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10923,7 +10923,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
-        name="Auto (Mode 8) - Current Push Power",
+        name="Current Push Power (Mode 8)",
         key="remotecontrol_current_pushmode_power",
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
