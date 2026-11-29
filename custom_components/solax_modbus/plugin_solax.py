@@ -4532,7 +4532,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
             1: "Enable Power Control Mode",
             2: "Enable Electric Quantity Target Control Mode",
             3: "Enable SOC Target Control Mode",
-            4: "Push Power-Positive/Negative Mode",
+            4: "Push Power - Positive/Negative Mode",
             5: "Push Power - Zero Mode",
             6: "Self-Consume - Charge/Discharge Mode",
             7: "Self-Consume - Charge Only Mode",
