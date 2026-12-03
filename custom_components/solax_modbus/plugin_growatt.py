@@ -643,7 +643,7 @@ def value_function_inverter_module(initval: int, descr: Any, datadict: dict[str,
     return ("".join(f"{letter}{digit}" for letter, digit in zip("ABDTPUMS", hexStr, strict=False))).upper()
 
 
-def value_function_pv_power_1_vpp(initval, descr, datadict):
+def value_function_pv_power_1_vpp(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
     voltage = datadict.get("pv_voltage_1_vpp")
     current = datadict.get("pv_current_1_vpp")
     if voltage is None or current is None:
@@ -654,7 +654,7 @@ def value_function_pv_power_1_vpp(initval, descr, datadict):
         return None
 
 
-def value_function_pv_power_2_vpp(initval, descr, datadict):
+def value_function_pv_power_2_vpp(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
     voltage = datadict.get("pv_voltage_2_vpp")
     current = datadict.get("pv_current_2_vpp")
     if voltage is None or current is None:
@@ -665,7 +665,7 @@ def value_function_pv_power_2_vpp(initval, descr, datadict):
         return None
 
 
-def value_function_pv_power_3_vpp(initval, descr, datadict):
+def value_function_pv_power_3_vpp(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
     voltage = datadict.get("pv_voltage_3_vpp")
     current = datadict.get("pv_current_3_vpp")
     if voltage is None or current is None:
