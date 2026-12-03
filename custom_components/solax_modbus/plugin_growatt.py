@@ -11514,6 +11514,8 @@ class growatt_plugin(plugin_base):
                 invertertype = invertertype | DCB
             if await async_vpp_supported(hub):
                 invertertype = invertertype | VPP
+            else:
+                invertertype = invertertype | NO_VPP
 
         return invertertype
 
