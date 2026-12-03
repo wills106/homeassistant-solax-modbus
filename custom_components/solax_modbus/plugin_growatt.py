@@ -648,7 +648,7 @@ def value_function_pv_power_1_vpp(initval, descr, datadict):
         return round(float(voltage) * float(current), 0)
     except (ValueError, TypeError):
         return None
-        
+
 def value_function_pv_power_2_vpp(initval, descr, datadict):
     voltage = datadict.get("pv_voltage_2_vpp")
     current = datadict.get("pv_current_2_vpp")
@@ -1502,7 +1502,7 @@ SELECT_TYPES = [
         icon="mdi:chart-bell-curve-cumulative",
     ),
     GrowattModbusSelectEntityDescription(
-        name="Time 1 Mode VPP",        
+        name="Time 1 Mode VPP",
         key="time_1_mode_vpp",
         register=30380,
         register_data_type=REGISTER_U16,
@@ -1522,7 +1522,7 @@ SELECT_TYPES = [
         icon="mdi:run",
     ),
     GrowattModbusSelectEntityDescription(
-        name="Time 2 Mode VPP",        
+        name="Time 2 Mode VPP",
         key="time_2_mode_vpp",
         register=30381,
         register_data_type=REGISTER_U16,
@@ -2611,7 +2611,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         entity_category=EntityCategory.CONFIG,
         icon="mdi:battery-arrow-down",
         internal=True,
-    ),   
+    ),
     GrowattModbusSensorEntityDescription(
         key="vpp_default_mode_vpp",
         register=30476,
