@@ -6,6 +6,7 @@ from custom_components.solax_modbus.plugin_growatt import (
     GEN4,
     HYBRID,
     MPPT3,
+    NO_VPP,
     X3,
 )
 from custom_components.solax_modbus.plugin_growatt import (
@@ -51,5 +52,5 @@ async def test_dms_serial_detects_mod_8000_tl3_hu(mock_hub: Any) -> None:
         {"read_eps": False, "read_dcb": False},
     )
 
-    assert inverter_type == HYBRID | GEN4 | X3 | MPPT3
+    assert inverter_type == HYBRID | GEN4 | X3 | MPPT3 | NO_VPP
     assert mock_hub.seriesnumber == serial_number

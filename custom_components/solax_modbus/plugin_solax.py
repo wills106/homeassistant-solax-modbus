@@ -165,10 +165,13 @@ def _validation_cache(datadict: dict[str, Any], key: str) -> dict[str, Any]:
     return scoped
 
 
+_PM_OVERFLOW_LIMS = {REGISTER_U32: 0xFFFFF000, REGISTER_U16: 0xFFFC}
+
+
 def validate_register_data(descr: Any, value: Any, datadict: dict[str, Any]) -> Any:
     """Validate register values for corruption.
 
-    - PM U32 sensors: detect 0xFFFFFF00 overflow pattern and use last known value.
+    - PM U16/U32 sensors: detect overflow pattern and either set unknown or use last known value.
     - battery_capacity: treat zero SoC as invalid and use last known value.
     """
     pm_last_known_values = _validation_cache(datadict, "pm_last_known_values")
@@ -191,21 +194,21 @@ def validate_register_data(descr: Any, value: Any, datadict: dict[str, Any]) -> 
         if soc_value is not None and soc_value > 0:
             soc_last_known_values[descr.key] = value
 
-    # PM U32 sensors only (filter by key prefix)
-    if descr.key.startswith("pm_") and descr.register_data_type == REGISTER_U32:
+    # PM unsigned sensors only (filter by key prefix)
+    if descr.key.startswith("pm_") and descr.register_data_type in _PM_OVERFLOW_LIMS:
         # Handle None from core errors
         if value is None:
             last_value = pm_last_known_values.get(descr.key, 0)
             _LOGGER.warning("PM sensor %s received None -> using last: %sW", descr.key, last_value)
             return last_value
 
-        # Handle U32 overflow pattern
-        if value >= 0xFFFFFF00:
+        # Handle overflow pattern
+        if value >= _PM_OVERFLOW_LIMS.get(descr.register_data_type):
             last_value = pm_last_known_values.get(descr.key)
             if last_value is None:
-                _LOGGER.debug("PM U32 overflow %s: 0x%08X -> no previously known value. Setting to 0.", descr.key, value)
-                return 0
-            _LOGGER.debug("PM U32 overflow %s: 0x%08X -> keeping last value: %s", descr.key, value, last_value)
+                _LOGGER.debug("PM unsigned overflow %s: 0x%08X -> no previously known value.", descr.key, value)
+                return None
+            _LOGGER.debug("PM unsigned overflow %s: 0x%08X -> keeping last value: %s", descr.key, value, last_value)
             return last_value
 
         # Store valid values for future use
@@ -1175,6 +1178,11 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             selected_charge,
         )
     elif power_control == "Enabled Feedin Priority":
+        # Attempts to push all PV to the home/grid.
+        # If PV is insufficient to cover house load, battery will discharge to make up the difference.
+        # If PV is greater than the combined house load and export limit, PV will be curtailed and the
+        # battery will still not be charged. Try "Export-First Battery Limit" to allow battery to charge
+        # with excess beyond export limit.
         pvlimit = setpvlimit
         # Determine currently requested charge rate to allow filtering
         cur_push = (-battery_charge) if (cur_push := datadict.get("remotecontrol_current_pushmode_power", None)) is None else cur_push
@@ -1231,51 +1239,60 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         # Split PV surplus into (a) battery charging up to charge rate limit (b) grid export if any excess
         # In deficit (house load > PV), prevent battery discharge, making up difference by importing from grid
 
-        # Export limit no readscale:
-        export_limit = datadict.get("export_control_user_limit", 30000)
-
         # SOC bounds
         max_charge_soc = datadict.get("battery_charge_upper_soc", 100)
 
         # Local copies
+        pushmode_bias = pushmode_power  # Use requested push power as a bias for the battery charge rate (e.g. to allow trickle charge)
         pvlimit = setpvlimit
         pushmode_power = 0  # +ve = discharge, -ve = charge
 
+        # Determine currently requested charge rate to allow filtering
+        cur_push = (-battery_charge) if (cur_push := datadict.get("remotecontrol_current_pushmode_power", None)) is None else cur_push
         # Debug inputs
         _LOGGER.debug(
-            "[Mode8 No-Discharge] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW soc=%s%% max_soc=%s%% pvlimit=%sW",
+            "[Mode8 No-Discharge] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW soc=%s%% max_soc=%s%% last_push=%sW battery_charge=%sW",
             pv,
             houseload,
             houseload_alt,
             generator_power,
             battery_capacity,
             max_charge_soc,
-            pvlimit,
+            cur_push,
+            battery_charge,
         )
 
-        # Surplus path: charge battery (within BMS and user cap), exporting any excess.
-        net_balance = pv + grid_balance
-        if net_balance >= 0:
-            surplus = net_balance
-
-            # Battery gets surplus PV up to BMS limit
+        # Current error between grid target, the actual measured grid power, and any power we are
+        # currently requesting from the battery.
+        # We set a grid target of 0 to try and encourage PV to go to the battery by default. If we
+        # get a negative balance, we can charge the battery up to that amount. Otherwise we must
+        # clamp discharge to 0 to hold the battery SoC.
+        # If the measured grid power is positive it means we can try to chanrge the battery more
+        # if within BMS limit. Alternatively if grid power is negative and we are currently charging
+        # the battery we can try to reduce the charge rate to reduce import.
+        # If after reducing requested charge to zero we are still importing, keep the battery
+        # clamped to zero to prevent any discharge.
+        # Any surplus beyond charging the battery at max rate will end up going to the grid up to
+        # the user export limit, beyond which the inverter will curtail PV automatically. A user
+        # set PV limit can also still be applied.
+        grid_target = 0
+        power_balance = grid_target - measured_power + cur_push
+        if power_balance < 0:
+            # Either surplus export we can use to charge the battery, or we are currently
+            # charging the battery too much and need to reduce it.
+            surplus = -power_balance
+            # Request all surplus charge the battery if possible based on current SoC
             desired_charge, max_charge, bms_cap_w, pct_cap_w = autorepeat_bms_charge(datadict, battery_capacity, max_charge_soc, surplus)
-            pushmode_power = -desired_charge
-
-            # If there is any left over, it goes to the grid
-            surplus_export = max(0, surplus - desired_charge)
-            export_within_cap = min(export_limit, surplus_export)
-            if surplus_export > export_limit:
-                # Unless we've exceeded the export limit, in which case limit the PV too
-                pvlimit = pv - (surplus_export - export_limit)
-                surplus_export = export_limit
+            # Setpoint filter to slow down changes to battery
+            selected_charge = autorepeat_setpoint_filter(-cur_push, desired_charge, filter_steps)
+            pushmode_power = min(-selected_charge, 0)
+            # If there is any left over, it will go to the grid.
 
             _LOGGER.debug(
-                "[Mode8 No-Discharge] charge-first: surplus=%sW within_bms=%sW surplus_export=%sW within_cap=%sW pvlimit=%sW bms_cap≈%sW pct_cap=%sW -> charge=%sW",
+                "[Mode8 No-Discharge] charge-first: surplus=%sW within_bms=%sW surplus_export=%sW pvlimit=%sW bms_cap≈%sW pct_cap=%sW -> charge=%sW",
                 surplus,
                 max_charge,
-                surplus_export,
-                export_within_cap,
+                max(0, surplus - selected_charge),
                 pvlimit,
                 bms_cap_w,
                 pct_cap_w,
@@ -1283,15 +1300,20 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             )
 
         else:
-            # Deficit path: hold battery SoC
-            deficit = 0 - net_balance
-
+            # Deficit. Hold battery SoC, using grid import instead.
+            deficit = power_balance
             pushmode_power = 0
-            _LOGGER.debug("[Mode8 No-Discharge] deficit: deficit=%sW hold-soc=%s%% chosen_push=%sW", deficit, battery_capacity, pushmode_power)
+
+            _LOGGER.debug("[Mode8 No-Discharge] deficit: deficit=%sW hold-soc=%s%% -> push=0W", deficit, battery_capacity)
+
+        # Apply the user bias. This is a fixed constant so is applied after the target is calculated.
+        pushmode_power = pushmode_power + pushmode_bias
 
         # Final debug and state
         net_flow = min(pvlimit, pv) + grid_balance + pushmode_power
-        _LOGGER.debug("[Mode8 No-Discharge] result: push=%sW pvlimit=%sW net_flow=%sW (>0 export, <0 import)", pushmode_power, pvlimit, net_flow)
+        _LOGGER.debug(
+            "[Mode8 No-Discharge] estimated result: push=%sW pvlimit=%sW net_flow=%sW (>0 export, <0 import)", pushmode_power, pvlimit, net_flow
+        )
 
     elif power_control == "Export-First Battery Limit":
         # --- Export-First Battery Limit (Mode 8 custom) ---
@@ -1416,15 +1438,14 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
     elif power_control == "Enabled Grid Control":
         # --- Enabled Grid Control (Mode 8 custom) ---
         # Controller goals:
-        # The aim is the balance house load, pv and battery push to achieve a constant power
-        # at the grid connection. PV will not be curtailed.
-        # 1) If PV - house load ≥ required export (export surplus), charge battery with excess PV if
+        # The aim is to achieve a constant power at the grid connection. PV will not be curtailed.
+        # 1) If measured export ≥ required export (export surplus), charge battery with excess PV if
         #    possible. Export will be higher than target if excess PV.
-        # 2) If PV - house load < required export (export deficit), discharge battery to make up deficit
+        # 2) If measured export < required export (export deficit), discharge battery to make up deficit
         #    if possible, otherwise let export reduce. Swap to import if house load exceeds local sources.
-        # 3) If house load ≥ required import (import deficit), use PV or battery to make up deficit where
+        # 3) If measured import ≥ required import (import deficit), use PV or battery to make up deficit where
         #    possible. Import will be higher than target if insufficient local sources.
-        # 4) If house load < required import (import surplus), charge battery with surplus from grid. If
+        # 4) If measured import < required import (import surplus), charge battery with surplus from grid. If
         #    there is PV, that will also charge battery. If battery cannot be charged import will drop
         #    and may switch to export if excess PV.
 
@@ -1455,11 +1476,10 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             battery_charge,
         )
 
-        # Current balance between house load, grid target and PV generation. Negative means
-        # excess energy available to charge the battery, positive means we need to discharge
-        # the battery to zero the balance.
-        export_deadband_w = int(datadict.get("export_feedback_deadband_w", 50) or 50)
-        power_balance = export_deadband_w + grid_target - pv - grid_balance
+        # Current error between grid target, the actual measured grid power, and any power we are
+        # currently requesting from the battery. Negative means we are are not charging the battery
+        # enough, positive meas we need to discharge it more to achieve balance.
+        power_balance = grid_target - measured_power + cur_push
         if power_balance <= 0:
             # Surplus, charge the battery where possible
             surplus = -power_balance
@@ -10151,7 +10171,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I2 Active Power L2",
@@ -10163,7 +10182,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I2 Active Power L3",
@@ -10175,7 +10193,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I2 Reactive or Apparent Power L1",
@@ -10187,7 +10204,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I2 Reactive or Apparent Power L2",
@@ -10199,7 +10215,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I2 Reactive or Apparent Power L3",
@@ -10211,7 +10226,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I2 Inverter Current L1",
@@ -10225,7 +10239,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I2 Inverter Current L2",
@@ -10239,7 +10252,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I2 Inverter Current L3",
@@ -10253,7 +10265,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I2 PV Power 1",
@@ -10265,7 +10276,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x20D,
         register_type=REG_INPUT,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10278,7 +10288,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x20E,
         register_type=REG_INPUT,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10293,7 +10302,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10308,7 +10316,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10322,7 +10329,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:current-dc",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10336,7 +10342,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:current-dc",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10350,7 +10355,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:battery-charging",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10363,7 +10367,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         register_type=REG_INPUT,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I2 Battery Current Charge",
@@ -10376,7 +10379,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:current-dc",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10387,7 +10389,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x219,
         register_type=REG_INPUT,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     # PM I3 Inverter
     SolaXModbusSensorEntityDescription(
@@ -10400,7 +10401,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I3 Active Power L2",
@@ -10412,7 +10412,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I3 Active Power L3",
@@ -10424,7 +10423,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I3 Reactive or Apparent Power L1",
@@ -10436,7 +10434,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I3 Reactive or Apparent Power L2",
@@ -10448,7 +10445,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I3 Reactive or Apparent Power L3",
@@ -10460,7 +10456,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I3 Inverter Current L1",
@@ -10474,7 +10469,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I3 Inverter Current L2",
@@ -10488,7 +10482,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I3 Inverter Current L3",
@@ -10502,7 +10495,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I3 PV Power 1",
@@ -10514,7 +10506,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x227,
         register_type=REG_INPUT,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10527,7 +10518,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x228,
         register_type=REG_INPUT,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10542,7 +10532,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10557,7 +10546,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10571,7 +10559,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:current-dc",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10585,7 +10572,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:current-dc",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10599,7 +10585,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:battery-charging",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10612,7 +10597,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=0.1,
         register_type=REG_INPUT,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     SolaXModbusSensorEntityDescription(
         name="I3 Battery Current Charge",
@@ -10625,7 +10609,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_type=REG_INPUT,
         register_data_type=REGISTER_S16,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
         icon="mdi:current-dc",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10636,7 +10619,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x233,
         register_type=REG_INPUT,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        modbus_max=99,
     ),
     #####
     #
@@ -13956,13 +13938,11 @@ class solax_plugin(plugin_base):
     def localDataCallback(self, hub: Any) -> bool:
         # adapt the read scales for export_control_user_limit if exception is configured
         # only called after initial polling cycle and subsequent modifications to local data
-        _LOGGER.info("local data update callback")
-
         config_scale_entity = hub.numberEntities.get("config_export_control_limit_readscale")
         if config_scale_entity and config_scale_entity.enabled:
             new_read_scale = hub.data.get("config_export_control_limit_readscale")
             if new_read_scale is not None:
-                _LOGGER.info("local data update callback for read_scale: %s enabled: %s", new_read_scale, config_scale_entity.enabled)
+                _LOGGER.debug("local data update callback for read_scale: %s enabled: %s", new_read_scale, config_scale_entity.enabled)
                 number_entity = hub.numberEntities.get("export_control_user_limit")
                 sensor_entity = hub.sensorEntities.get("export_control_user_limit")
                 if number_entity:
@@ -13995,7 +13975,7 @@ class solax_plugin(plugin_base):
                         native_min_value=-system_limit_w,
                         native_max_value=system_limit_w,
                     )
-                    _LOGGER.info("Parallel Master: Set %s limits to ±%sW (inverter_power_kw=%skW)", key, system_limit_w, hub.inverterPowerKw)
+                    _LOGGER.debug("Parallel Master: Set %s limits to ±%sW (inverter_power_kw=%skW)", key, system_limit_w, hub.inverterPowerKw)
 
         # For single inverters or if config_max_export is enabled, use config_max_export.
         # Parallel Master active-power limits are handled above using total system power,
@@ -14020,7 +14000,7 @@ class solax_plugin(plugin_base):
                         number_entity.entity_description,
                         native_max_value=new_max_export,
                     )
-                    _LOGGER.info("local data update callback for entity: %s new limit: %s", key, new_max_export)
+                    _LOGGER.debug("local data update callback for entity: %s new limit: %s", key, new_max_export)
 
         return False
 

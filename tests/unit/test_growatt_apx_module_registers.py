@@ -8,6 +8,7 @@ from custom_components.solax_modbus.plugin_growatt import (
     FIRMWARE_PREFIX_TYPES,
     GEN4,
     HYBRID,
+    NO_VPP,
     SENSOR_TYPES,
     SERIAL_PREFIX_TYPES,
     X1,
@@ -117,9 +118,9 @@ async def test_al1_firmware_fallback_selects_module1_input_layout(mock_hub: Mock
             mock_hub, {CONF_READ_EPS: False, CONF_READ_DCB: False}
         )
 
-    assert inverter_type == HYBRID | GEN4 | X1 | APX_BMS_INPUT
+    assert inverter_type == HYBRID | GEN4 | X1 | APX_BMS_INPUT | NO_VPP
     assert mock_hub.seriesnumber == firmware
-    assert read.await_args_list == [call(unit=1, address=address, count=5) for address in (3001, 209, 23, 9)]
+    assert read.await_args_list == [call(unit=1, address=address, count=5) for address in (3001, 209, 23, 9)] + [call(unit=1, address=30099, count=1)]
     descriptions = _matching_module1_descriptions(firmware)
     assert descriptions["bms_1_module_1_soc"].depends_on == ["register_5081"]
     for key, register in (("register_5081", 5081), ("bms_1_module_2_status", 5120), ("bms_1_module_2_volt", 5123)):
