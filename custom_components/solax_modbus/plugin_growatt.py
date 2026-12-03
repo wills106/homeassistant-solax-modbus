@@ -175,17 +175,20 @@ class GrowattModbusSensorEntityDescription(BaseModbusSensorEntityDescription):
 class GrowattModbusTimeEntityDescription(BaseModbusTimeEntityDescription):
     allowedtypes: int = ALLDEFAULT  # maybe 0x0000 (nothing) is a better default choice
 
+
 # ====================================== Dictionaries =============================================================
 
 # Time entity options for registers holding minutes after midnight: payload = hours * 60 + minutes.
 # 1440 ('24:00') is left out because a Home Assistant time entity cannot represent it.
 TIME_OPTIONS_MINUTES_AFTER_MIDNIGHT: dict[int, str] = {h * 60 + m: f"{h:02}:{m:02}" for h in range(0, 24) for m in range(0, 60)}
 
+
 # ====================================== Computed value functions  =================================================
 def value_function_minutes_to_time(initval: int, descr: Any, datadict: dict[str, Any]) -> str:
     """Register holds minutes after midnight (0-1440): 60 -> '01:00'."""
     minutes = max(0, min(int(initval), 1440))
     return f"{minutes // 60:02}:{minutes % 60:02}"
+
 
 def time_to_int(time_str: str | None) -> int:
     if time_str is None:
@@ -639,6 +642,7 @@ def value_function_inverter_module(initval: int, descr: Any, datadict: dict[str,
     hexStr = f"{initval:08x}"
     return ("".join(f"{letter}{digit}" for letter, digit in zip("ABDTPUMS", hexStr, strict=False))).upper()
 
+
 def value_function_pv_power_1_vpp(initval, descr, datadict):
     voltage = datadict.get("pv_voltage_1_vpp")
     current = datadict.get("pv_current_1_vpp")
@@ -648,6 +652,7 @@ def value_function_pv_power_1_vpp(initval, descr, datadict):
         return round(float(voltage) * float(current), 0)
     except (ValueError, TypeError):
         return None
+
 
 def value_function_pv_power_2_vpp(initval, descr, datadict):
     voltage = datadict.get("pv_voltage_2_vpp")
@@ -659,6 +664,7 @@ def value_function_pv_power_2_vpp(initval, descr, datadict):
     except (ValueError, TypeError):
         return None
 
+
 def value_function_pv_power_3_vpp(initval, descr, datadict):
     voltage = datadict.get("pv_voltage_3_vpp")
     current = datadict.get("pv_current_3_vpp")
@@ -668,6 +674,7 @@ def value_function_pv_power_3_vpp(initval, descr, datadict):
         return round(float(voltage) * float(current), 0)
     except (ValueError, TypeError):
         return None
+
 
 # ================================= Button Declarations ============================================================
 
@@ -918,7 +925,7 @@ NUMBER_TYPES = [
         allowedtypes=VPP,
     ),
     GrowattModbusNumberEntityDescription(
-    # not persistent - lowest of 30151 and 30154 is taken
+        # not persistent - lowest of 30151 and 30154 is taken
         name="Active Power Limit 2 VPP",
         key="active_power_limit_2_vpp",
         register=30154,
@@ -2288,7 +2295,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         scan_group=SCAN_GROUP_FAST,
         allowedtypes=VPP,
         icon="mdi:solar-power-variant",
-),
+    ),
     GrowattModbusSensorEntityDescription(
         name="PV Power 2 VPP",
         key="pv_power_2_vpp",
@@ -2303,7 +2310,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         scan_group=SCAN_GROUP_FAST,
         allowedtypes=VPP,
         icon="mdi:solar-power-variant",
-),
+    ),
     GrowattModbusSensorEntityDescription(
         name="PV Power 3 VPP",
         key="pv_power_3_vpp",
@@ -2318,7 +2325,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         scan_group=SCAN_GROUP_FAST,
         allowedtypes=MPPT3 | VPP,
         icon="mdi:solar-power-variant",
-),
+    ),
     GrowattModbusSensorEntityDescription(
         name="VPP Protocol Version VPP",
         key="vpp_protocol_version_vpp",
@@ -2519,7 +2526,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
         internal=True,
     ),
-        GrowattModbusSensorEntityDescription(
+    GrowattModbusSensorEntityDescription(
         key="time_1_end_time_vpp",
         register=30413,
         scale=value_function_minutes_to_time,
@@ -3388,9 +3395,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         key="grid_status",
         name="Grid Status",
         allowedtypes=GEN4,
-        value_function=lambda initval, descr, datadict: (
-            "Off-grid (battery)" if (datadict.get("register_3000", 0) & 0xFF) == 2 else "On-grid"
-        ),
+        value_function=lambda initval, descr, datadict: ("Off-grid (battery)" if (datadict.get("register_3000", 0) & 0xFF) == 2 else "On-grid"),
         depends_on=["register_3000"],
         icon="mdi:transmission-tower",
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -10234,7 +10239,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
         icon="mdi:run",
     ),
-        GrowattModbusSensorEntityDescription(
+    GrowattModbusSensorEntityDescription(
         name="Fault Master Code VPP",
         key="fault_master_code_vpp",
         register=31005,
@@ -10396,7 +10401,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         rounding=1,
         allowedtypes=VPP,
     ),
-        GrowattModbusSensorEntityDescription(
+    GrowattModbusSensorEntityDescription(
         name="Grid Frequency VPP",
         key="grid_frequency_vpp",
         native_unit_of_measurement=UnitOfFrequency.HERTZ,
@@ -10501,7 +10506,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         rounding=1,
         allowedtypes=VPP,
     ),
-     GrowattModbusSensorEntityDescription(
+    GrowattModbusSensorEntityDescription(
         name="Grid Meter Power VPP",
         key="grid_meter_power_vpp",
         native_unit_of_measurement=UnitOfPower.WATT,
@@ -10601,7 +10606,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
         icon="mdi:battery",
     ),
-        GrowattModbusSensorEntityDescription(
+    GrowattModbusSensorEntityDescription(
         name="Today's Battery BMS1 Charge VPP",
         key="todays_battery_bms1_charge_vpp",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
