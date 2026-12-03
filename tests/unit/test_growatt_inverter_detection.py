@@ -3,14 +3,14 @@ from typing import Any
 
 import pytest
 
-from custom_components.solax_modbus.plugin_growatt import AC, GEN2, GEN3, GEN4, HYBRID, MPPT8, PV, SENSOR_TYPES, X1, X3
+from custom_components.solax_modbus.plugin_growatt import AC, GEN2, GEN3, GEN4, HYBRID, MPPT8, NO_VPP, PV, SENSOR_TYPES, X1, X3
 from custom_components.solax_modbus.plugin_growatt import plugin_instance as growatt_plugin
 
 
 class GrowattResponse:
-    def __init__(self, value: str | None) -> None:
+    def __init__(self, value: str | None, count: int = 5) -> None:
         encoded = (value or "").encode("ascii").ljust(10, b"\x00")
-        self.registers = [int.from_bytes(encoded[offset : offset + 2], byteorder="big") for offset in range(0, 10, 2)]
+        self.registers = [int.from_bytes(encoded[offset : offset + 2], byteorder="big") for offset in range(0, 10, 2)][:count]
 
     def isError(self) -> bool:
         return False
@@ -26,6 +26,9 @@ class GrowattHub:
 
     async def async_read_holding_registers(self, unit: int, address: int, count: int) -> GrowattResponse:
         assert unit == self._modbus_addr
+        if count == 1:
+            # VPP protocol version probe (register 30099): answer 0, i.e. no VPP support.
+            return GrowattResponse("", count=1)
         assert count == 5
         self.read_addresses.append(address)
         return GrowattResponse(self.responses.get(address))
@@ -40,7 +43,7 @@ async def test_tj1_firmware_selects_existing_three_phase_pv_profile() -> None:
 
     invertertype = await growatt_plugin.create_hub_instance().async_determineInverterType(hub, CONFIG)
 
-    assert invertertype == PV | GEN2 | X3
+    assert invertertype == PV | GEN2 | X3 | NO_VPP
     assert hub.seriesnumber == "TJ1.0"
     assert hub.read_addresses == [3001, 209, 23, 9]
 
@@ -53,7 +56,7 @@ async def test_tn1_firmware_selects_eight_mppt_three_phase_pv_profile(firmware: 
 
     invertertype = await plugin.async_determineInverterType(hub, CONFIG)
 
-    assert invertertype == PV | GEN2 | X3 | MPPT8
+    assert invertertype == PV | GEN2 | X3 | MPPT8 | NO_VPP
     assert hub.seriesnumber == firmware
     assert hub.read_addresses == [3001, 209, 23, 9]
     sensor_keys = {description.key for description in SENSOR_TYPES if plugin.matchInverterWithMask(invertertype, description.allowedtypes)}
@@ -77,7 +80,7 @@ async def test_spa_serial_register_is_checked_after_unknown_identifiers() -> Non
 
     invertertype = await growatt_plugin.async_determineInverterType(hub, CONFIG)
 
-    assert invertertype == AC | GEN3 | X1
+    assert invertertype == AC | GEN3 | X1 | NO_VPP
     assert hub.seriesnumber == "WPDBN4200S"
     assert hub.read_addresses == [3001, 209, 23]
 
@@ -95,7 +98,7 @@ async def test_spa_firmware_is_used_when_serial_is_unavailable() -> None:
 
     invertertype = await growatt_plugin.async_determineInverterType(hub, CONFIG)
 
-    assert invertertype == AC | GEN3 | X1
+    assert invertertype == AC | GEN3 | X1 | NO_VPP
     assert hub.seriesnumber == "RH1.0 ZCAA"
     assert hub.read_addresses == [3001, 209, 23, 9]
 
@@ -113,7 +116,7 @@ async def test_known_serial_still_stops_detection_at_first_register() -> None:
 
     invertertype = await growatt_plugin.async_determineInverterType(hub, CONFIG)
 
-    assert invertertype == PV | GEN4 | X1
+    assert invertertype == PV | GEN4 | X1 | NO_VPP
     assert hub.seriesnumber == "XTD1234567"
     assert hub.read_addresses == [3001]
 
@@ -129,7 +132,7 @@ async def test_known_secondary_serial_is_not_blocked_by_unknown_primary_value() 
 
     invertertype = await growatt_plugin.async_determineInverterType(hub, CONFIG)
 
-    assert invertertype == HYBRID | GEN4 | X1
+    assert invertertype == HYBRID | GEN4 | X1 | NO_VPP
     assert hub.seriesnumber == "HJU1234567"
     assert hub.read_addresses == [3001, 209]
 
@@ -147,7 +150,7 @@ async def test_existing_firmware_fallback_is_preserved_without_probe_warnings(
 
     invertertype = await growatt_plugin.async_determineInverterType(hub, CONFIG)
 
-    assert invertertype == PV | GEN4 | X1
+    assert invertertype == PV | GEN4 | X1 | NO_VPP
     assert hub.seriesnumber == "GH1.0 ZAAa"
     assert hub.read_addresses == [3001, 209, 23, 9]
     assert "no inverter identifier at 0x17; other address may succeed" in caplog.text
