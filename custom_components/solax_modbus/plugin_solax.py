@@ -13878,6 +13878,7 @@ class solax_plugin(plugin_base):
         # adapt the read scales for export_control_user_limit if exception is configured
         # only called after initial polling cycle and subsequent modifications to local data
         _LOGGER.info("local data update callback")
+        descriptors_changed = False
 
         config_scale_entity = hub.numberEntities.get("config_export_control_limit_readscale")
         if config_scale_entity and config_scale_entity.enabled:
@@ -13886,16 +13887,18 @@ class solax_plugin(plugin_base):
                 _LOGGER.info("local data update callback for read_scale: %s enabled: %s", new_read_scale, config_scale_entity.enabled)
                 number_entity = hub.numberEntities.get("export_control_user_limit")
                 sensor_entity = hub.sensorEntities.get("export_control_user_limit")
-                if number_entity:
+                if number_entity and number_entity.entity_description.read_scale != new_read_scale:
                     number_entity.entity_description = replace(
                         number_entity.entity_description,
                         read_scale=new_read_scale,
                     )
-                if sensor_entity:
+                    descriptors_changed = True
+                if sensor_entity and sensor_entity.entity_description.read_scale != new_read_scale:
                     sensor_entity.entity_description = replace(
                         sensor_entity.entity_description,
                         read_scale=new_read_scale,
                     )
+                    descriptors_changed = True
 
         # For parallel mode Master inverters, use inverter_power_kw for active-power limits.
         # This allows proper ±limits for multi-inverter systems (e.g., 3× 15kW = ±45kW)
@@ -13911,11 +13914,16 @@ class solax_plugin(plugin_base):
                 if number_entity:
                     number_entity._attr_native_min_value = -system_limit_w
                     number_entity._attr_native_max_value = system_limit_w
-                    number_entity.entity_description = replace(
-                        number_entity.entity_description,
-                        native_min_value=-system_limit_w,
-                        native_max_value=system_limit_w,
-                    )
+                    if (
+                        number_entity.entity_description.native_min_value != -system_limit_w
+                        or number_entity.entity_description.native_max_value != system_limit_w
+                    ):
+                        number_entity.entity_description = replace(
+                            number_entity.entity_description,
+                            native_min_value=-system_limit_w,
+                            native_max_value=system_limit_w,
+                        )
+                        descriptors_changed = True
                     _LOGGER.info("Parallel Master: Set %s limits to ±%sW (inverter_power_kw=%skW)", key, system_limit_w, hub.inverterPowerKw)
 
         # For single inverters or if config_max_export is enabled, use config_max_export.
@@ -13937,12 +13945,19 @@ class solax_plugin(plugin_base):
                         continue
                     number_entity._attr_native_max_value = new_max_export
                     # update description also, not sure whether needed or not
-                    number_entity.entity_description = replace(
-                        number_entity.entity_description,
-                        native_max_value=new_max_export,
-                    )
+                    if number_entity.entity_description.native_max_value != new_max_export:
+                        number_entity.entity_description = replace(
+                            number_entity.entity_description,
+                            native_max_value=new_max_export,
+                        )
+                        descriptors_changed = True
                     _LOGGER.info("local data update callback for entity: %s new limit: %s", key, new_max_export)
 
+        # If we changed any descriptors, we must mark the hubs blocks as changed to ensure
+        # the replacement entity descriptors are loaded into the blocks.
+        if descriptors_changed:
+            _LOGGER.info("local data update callback updated entity descriptions. Requested rebuild of polling blocks.")
+            hub.blocks_changed = True
         return False
 
 

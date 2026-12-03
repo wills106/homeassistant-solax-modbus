@@ -4453,6 +4453,8 @@ class sofar_plugin(plugin_base):
         return new_data.get("hardware_version", None)
 
     def localDataCallback(self, hub: Any) -> bool:
+        descriptors_changed = False
+
         parallel_setting = hub.data.get("parallel_masterslave", "Slave")
         if parallel_setting == "Master":
             system_limit_w = hub.inverterPowerKw * 1000
@@ -4460,12 +4462,20 @@ class sofar_plugin(plugin_base):
             if number_entity:
                 number_entity._attr_native_min_value = 0
                 number_entity._attr_native_max_value = system_limit_w
-                number_entity.entity_description = replace(
-                    number_entity.entity_description,
-                    native_min_value=0,
-                    native_max_value=system_limit_w,
-                )
+                if number_entity.entity_description.native_min_value != 0 or number_entity.entity_description.native_max_value != system_limit_w:
+                    number_entity.entity_description = replace(
+                        number_entity.entity_description,
+                        native_min_value=0,
+                        native_max_value=system_limit_w,
+                    )
+                    descriptors_changed = True
                 _LOGGER.info("Parallel Master: Set feedin_max_power limit to 0-%sW (inverter_power_kw=%skW)", system_limit_w, hub.inverterPowerKw)
+
+        # If we changed any descriptors, we must mark the hubs blocks as changed to ensure
+        # the replacement entity descriptors are loaded into the blocks.
+        if descriptors_changed:
+            _LOGGER.info("local data update callback updated entity descriptions. Requested rebuild of polling blocks.")
+            hub.blocks_changed = True
         return True
 
 
