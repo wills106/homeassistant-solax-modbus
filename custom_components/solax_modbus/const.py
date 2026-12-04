@@ -183,7 +183,7 @@ class plugin_base:
     default_input_scangroup: str = SCAN_GROUP_DEFAULT  # or SCAN_GROUP_AUTO
     auto_default_scangroup: str = SCAN_GROUP_FAST  # only used when default_xxx_scangroup is set to SCAN_GROUP_AUTO
     auto_slow_scangroup: str = SCAN_GROUP_MEDIUM  # only usedwhen default_xxx_scangroup is set to SCAN_GROUP_AUTO
-    autorepeat_local_outputs: list[str] = []  # any local outputs which autorepeat functions modify
+    autorepeat_local_outputs: list[str] = field(default_factory=list)  # any local outputs which autorepeat functions modify
 
     def create_hub_instance(self) -> Self:
         """Create an independent runtime plugin instance for one hub."""
