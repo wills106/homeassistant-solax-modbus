@@ -11,7 +11,7 @@ from homeassistant.const import CONF_SCAN_INTERVAL
 from custom_components.solax_modbus import BlockReadResult, PendingWrite, SolaXModbusHub
 from custom_components.solax_modbus.const import REGISTER_U16, PollOutcome
 from custom_components.solax_modbus.plugin_sofar import battery_config
-from custom_components.solax_modbus.plugin_solax import SENSOR_TYPES_MAIN
+from custom_components.solax_modbus.plugin_solax import AUTOREPEAT_VPP_LOCAL_OUTPUTS, SENSOR_TYPES_MAIN
 
 
 def make_hub() -> Any:
@@ -29,7 +29,10 @@ def make_hub() -> Any:
     hub.localsUpdated = False
     hub.localsLoaded = True
     hub.plugin = SimpleNamespace(
-        isAwake=Mock(return_value=True), localDataCallback=Mock(return_value=True), default_input_scangroup=CONF_SCAN_INTERVAL
+        isAwake=Mock(return_value=True),
+        localDataCallback=Mock(return_value=True),
+        default_input_scangroup=CONF_SCAN_INTERVAL,
+        autorepeat_local_outputs=AUTOREPEAT_VPP_LOCAL_OUTPUTS,
     )
     hub._poll_data_lock = asyncio.Lock()
     hub._autorepeat_lock = asyncio.Lock()
