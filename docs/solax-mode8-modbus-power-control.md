@@ -3,6 +3,12 @@
 This page describes features that will appear in the near future.
 Not to be confused with the `remotecontrol_xxx_direct` approach.
 
+The autorepeat entities appear in the `Remote Control Auto` device group and have `(Mode 8)` in their name.
+
+Any within the `Remote Control Direct` group are unused for auto-repeat purposes.
+
+You should only use one type of VPP - never mix auto-repeat and direct modes.
+
 ## Why use Modbus power control?
 
 Normal power controls are rather static and are written to EEPROM, so they are not well suited for use in automations as the automation might change the values too often. 
@@ -10,7 +16,7 @@ The Modbus power control commands (`remotecontrol_xxx`) are not stored in EEPROM
 An external task or process could interact with the integration every few seconds, but this might cause an unnecessary overhead.
 Fortunately, this integration has an autorepeat option that makes these commands as easy to use as the normal power control parameters.
 
-SolaX has documented the remotecontrol commands for Gen4 (and higher) in this KB document: [KB document: SolaX_VPP function Definition of ESS]( https://kb.solaxpower.com/solution/detail/2c9fa4148ecd09eb018edf67a87b01d2)
+SolaX has documented the remotecontrol commands for Gen4 (and higher) in this KB document: [KB document: SolaX_VPP function Definition of ESS](https://kb.solaxpower.com/solution/detail/2c9fa4148ecd09eb018edf67a87b01d2)
 In this page, we focus on the mode 8 type of remotecontrol. This mode 8 is capable of limiting the PV power, a feature that is interesting in times of negative injection or consumption prices. 
 
 
@@ -50,7 +56,8 @@ The integration hides this complexity and implements one button to trigger a sin
     * **Export-First Battery Limit**: This submode prioritises feeding excess energy to the grid up to the defined export limit. Surplus power beyond that is used to charge the battery, with charging power adjustable via the Export-First Battery Charge Limit (mode 8/9) parameter. It enables Home Assistant to run logic similar to the SolaX Datahub — using solar forecasts to prioritise grid feed-in when high solar production is expected, while allowing slower charging to protect battery health. The `remotecontrol_target_soc_8_9` parameter sets the upper SoC limit when the battery is being charging with excess solar.
     * **Enabled Grid Control**: In this submode, the `push_mode_power_8_9` parameter represents the target at the grid interface: positive means export, negative means import
     * **Enabled Feedin Priority**: In this mode, solar power will serve the house load and the excess power will go to the grid. Battery will not be charged and will only discharge if there is insufficient solar power and the battery is above the minimum SoC limits.
-    * **Enabled No Discharge**: With this submode, the goal is to stop the battery from being discharged. The `push_mode_power_8_9` is ignored. House load will be provided by PV, and any surplus will be used to charge the battery. When PV is insufficient, the deficit is provided from the Grid to ensure the battery holds its SoC.
+    * **Enabled No Discharge**: With this submode, the goal is to stop the battery from being discharged. The `push_mode_power_8_9` is ignored. House load will be provided by PV, and any surplus will be used to charge the battery. When PV is insufficient, the deficit is provided from the Grid to ensure the battery holds its SoC. 
+      Typically you should set `remotecontrol_push_mode_8_9` input to 0 in this mode. However if you desire a small bias (e.g. trickle charge), the value of this input will be added on to the calculated battery power.
 * **remotecontrol_pv_power_limit**: maximum PV power; is automatically recomputed in the Negative Price submodes. An initial max value is needed however
 * **remotecontrol_push_mode_power_8_9**: positive numbers are discharge, negative numbers charge; is automatically computed in the Negative Price submodes
 * **remotecontrol_import_limit**: can be used to limit the maximum import from grid. This limitation is active in all submodes, so make sure to set this parameter to a proper value. Please note that the import limitation will only work as long as the battery is not empty. In regions where the maximum import has a financial impact (e.g. part of Belgium), the autorepeat approach may have an advantage over the _direct alternative.
@@ -136,13 +143,14 @@ sequence:
            'Freeze Discharge': 'Export-First Battery Limit'} %}
         {{ map.get( operation, 'Disabled' ) }}
       activeP: >-
-        {% set dischargePower = (power | int(defaultPower)) if power is defined
-        else defaultPower %} {% set chargePower = (0 - dischargePower) %} {% set map
-        = {
+        {% set freezeChargeBias = 0 %}
+        {% set dischargePower = (power | int(defaultPower)) if power is defined else defaultPower %} 
+        {% set chargePower = (0 - dischargePower) %} 
+        {% set map = {
            'Disabled': 0,
            'Force Charge': chargePower,
            'Force Discharge': dischargePower,
-           'Freeze Charge': 0,
+           'Freeze Charge': freezeChargeBias,
            'Freeze Discharge': 0} %}
         {{ map.get( operation, 0 ) }}
     - action: number.set_value
