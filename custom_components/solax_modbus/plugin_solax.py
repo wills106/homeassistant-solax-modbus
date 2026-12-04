@@ -371,6 +371,12 @@ class SolaXModbusTimeEntityDescription(BaseModbusTimeEntityDescription):
 
 # ====================================== Computed value functions  =================================================
 
+AUTOREPEAT_VPP_LOCAL_OUTPUTS = [
+    "remotecontrol_current_pushmode_power",
+    "remotecontrol_current_pv_power_limit",
+    "remotecontrol_current_inverter_power",
+]
+
 
 DIRECT_VPP_PARAMETER_MODES: dict[str, tuple[int, ...]] = {
     "remote_control_target_set_type_direct": (1, 2, 3, 4, 5, 6, 7),
@@ -14220,4 +14226,5 @@ plugin_instance = solax_plugin(
     default_input_scangroup=SCAN_GROUP_AUTO,  # SCAN_GROUP_MEDIUM for slow changing units like temperature, kWh, ...
     auto_default_scangroup=SCAN_GROUP_FAST,
     auto_slow_scangroup=SCAN_GROUP_MEDIUM,
+    autorepeat_local_outputs=AUTOREPEAT_VPP_LOCAL_OUTPUTS,
 )

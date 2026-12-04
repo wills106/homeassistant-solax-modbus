@@ -2928,13 +2928,9 @@ class SolaXModbusHub:
 
     async def _async_update_autorepeats(self, interval: float | None) -> set[str]:
         """Run lifecycle maintenance once per interval, with one measurement owner."""
-        # TODO: local_outputs is SolaX-specific and should move to the plugin (see PR #2421 review).
-        local_outputs = (
-            "remotecontrol_current_pushmode_power",
-            "remotecontrol_current_pv_power_limit",
-        )
         # Refresh external measurements here too: autorepeat also runs on skipped (slowdown) cycles.
         self.apply_external_overrides(self.data, interval)
+        local_outputs: list[str] = self.plugin.autorepeat_local_outputs if self.plugin is not None else []
         previous = {key: self.data.get(key) for key in local_outputs}
         self.last_ts = _mtime.time()
         pending_stops = getattr(self, "_autorepeat_pending_stops", {})
