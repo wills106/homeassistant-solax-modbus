@@ -82,12 +82,6 @@
         },
         "title": "Auswahl des Core-Modbus-Hubs"
       },
-      "Core": {
-        "data": {
-          "read_core_hub": "Core Modbus Hub über den die Verbindung zum Wechselrichter hergestellt wird."
-        },
-        "title": "Core Modbus Hub Auswahl"
-      },
       "init": {
         "data": {
           "energy_dashboard_device": "Energy Dashboard Virtual Device",
