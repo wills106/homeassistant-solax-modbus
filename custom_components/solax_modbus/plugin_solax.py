@@ -875,7 +875,9 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
 
     if power_control == "Disabled":
         datadict["remotecontrol_current_inverter_power"] = None
+        _LOGGER.info("Stopping mode 1 loop by disabling mode 1")
         autorepeat_stop(datadict, "remotecontrol_trigger")
+        return {"action": WRITE_MULTI_MODBUS, "data": res}
     # Save current control values to allow PM total power calculation
     datadict["remotecontrol_current_inverter_power"] = ap_target
     _LOGGER.debug("Evaluated remotecontrol_trigger: corrected/clamped values: %s", res)
