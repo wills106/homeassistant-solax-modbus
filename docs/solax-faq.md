@@ -71,3 +71,17 @@ From now on, house_load and house_load_alt will show the power value measured by
 The VPP autorepeat loop has a configurable smoothing filter to avoid oscillations when load or PV changes. This smoothing filter by default delays changes gradually over 5 polling intervals.
 If the external house_load sensor is active, oscillations are much less likely, so the `Remotecontrol Filter Smoothing Factor (mode 8/9)` entity can be set to 1 instead of the default 5. This will make the system respond faster.
 This has been tested with a low-cost Shelly 3EM-63 (W or T) device. This device has the advantage that it does not take any space on the DIN distribution rail. It simply sits under/above a circuit breaker.
+
+## Auto-repeat remote control loops don't start when triggered
+
+Thypically this is caused by a missing sensor dependency. In such a case you will see a warning in the logs to indicate which entity is missing.
+
+```
+   stopping powercontrolmode8_trigger because a required control input is invalid: ['house_load_alt']
+```
+
+To resolve this, check whether the listed control entities are potentially disabled and if so enable them. It is also possible a register read failed leaving them with an invalid value.
+
+The most common cause of this is `house_load_alt`. This was previously disabled by default, however is now required. It is not possible for the plugin to automatically re-enable a sensor so this will have to be done manually. The sensor is located in the "Remote Control Auto" child device called "House Load and Loss".
+
+

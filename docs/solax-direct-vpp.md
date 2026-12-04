@@ -1,7 +1,14 @@
 # SolaX direct VPP controls
 
-The existing `(direct)` entities send one-shot VPP commands. They do not start
+The existing `_direct` entities send one-shot VPP commands. They do not start
 the integration's autorepeat controller.
+
+The direct entities appear in the `Remote Control Direct` device group and have 
+`(Mode x)` in their name to indicate which sub-mode they apply to.
+
+Any within the `Remote Control Auto` group are unused for direct purposes.
+
+You should only use one type of VPP - never mix auto-repeat and direct modes.
 
 ## Operation
 

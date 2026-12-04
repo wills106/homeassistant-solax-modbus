@@ -2,12 +2,18 @@
 
 Not to be confused with the remotecontrol_xxxx_direct approach.
 
+The autorepeat entities appear in the `Remote Control Auto` device group and have `(Mode 1)` in their name.
+
+Any within the `Remote Control Direct` group are unused for auto-repeat purposes.
+
+You should only use one type of VPP - never mix auto-repeat and direct modes.
+
 ## Why use Modbus power control?
 
 Normal power controls are written to EEPROM, so there are not well suited for use in automations as the automation might write too often. 
-The Modbus power control commands (remotecontrol_xxx) are not stored in EEPROM and can be called as often as desired. The lifetime of these commands is however limited, so they need to be repeated frequently. Fortunately, this integration has an autorepeat option that makes these commands as easy to use as the normal power control parameters.
+The Modbus power control commands (`remotecontrol_xxx`) are not stored in EEPROM and can be called as often as desired. The lifetime of these commands is however limited, so they need to be repeated frequently. Fortunately, this integration has an autorepeat option that makes these commands as easy to use as the normal power control parameters.
 
-To make it even more easier to use, an emulation of the self_use and feedin_priority modes is offered (next to the grid_control, battery_control option or active_power_control).
+To make it even more easier to use, an emulation of the Self-Use and Feed-in Priority modes is offered (next to the `grid_control`, `battery_control` option or `active_power_control`).
 
 Currently, this section only applies to Solax GEN4 hybrid inverters. A section for GEN3 might be added later.
 This feature makes it possible to control the 'activepower' directly.
@@ -19,7 +25,7 @@ The work described here uses mode 1 from the Solax KB document: [KB document : S
 A similar autorepeat mechanism is under development for mode 8
 
 ### Note:
- - For people using external tasks to control the power, the _remotecontrol_xxx_direct_ versions of the entities could be used. This is outside the scope if this wiki page.
+ - For people using external tasks to control the power, the `_remotecontrol_xxx_direct_` versions of the entities could be used. This is outside the scope if this wiki page.
  - If you use modbus power control autorepeat loops, make sure the polling interval for the fastest scangroup is sufficiently low e.g. 3-5 seconds, otherwise the values are updated too slowly. A too short interval can overload your system or modbus communication bus. Some people can go as low as 1 second, but it is safer to have more margin.
  - If a required input (for example `house_load` after a Modbus read timeout) becomes invalid, the autorepeat loop is stopped and a `Disabled` command is written. To ride through short dropouts, set the integration option *Remote control hold time on invalid inputs (s)* (default 0 = stop immediately). While it is running, the last command is re-sent as a keepalive without recomputing from the missing data, and the loop resumes when the inputs recover. If they stay invalid for longer than the hold time, it stops as before.
 
@@ -28,12 +34,12 @@ A similar autorepeat mechanism is under development for mode 8
 ***
 
 
-The Solax Gen4 inverters and higher use a modbus write_multiple_registers command.
+The Solax Gen4 inverters and higher use a modbus `write_multiple_registers` command.
 On the Gen4, these actions are not stored in EEPROM, so they can be executed frequently.
 The integration hides this complexity and implements one button to trigger a single or repeated update(s). The action behind this button is configurable through 6 parameter entities.
 
 
-_Please note that the controls described in this section cannot throttle/limit the PV power. If needed, the `export_control_user_limit` entity can be modified in cases where the export needs to be limited by also limiting PV power. Unlike other entities described in this section, `export_control_user_limit` is written to EEPROM, so the amount of changes to this entity needs to be limited.  We are adding a mode 8 alternative that can limit the PV power without modifying export_control_user_limit. See the separate wiki page for Mode 8._
+_Please note that the controls described in this section cannot throttle/limit the PV power. If needed, the `export_control_user_limit` entity can be modified in cases where the export needs to be limited by also limiting PV power. Unlike other entities described in this section, `export_control_user_limit` is written to EEPROM, so the amount of changes to this entity needs to be limited.  We are adding a mode 8 alternative that can limit the PV power without modifying `export_control_user_limit`. See the separate wiki page for Mode 8._
 
 With these parameters a power control dashboard card can be created:
 
