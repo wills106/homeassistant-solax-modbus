@@ -4618,7 +4618,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
             0xA0: "VPP Off",
             0xA1: "Mode 6",
         },
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         initvalue=0xA1,
         register_data_type=REGISTER_U16,
     ),
@@ -4633,7 +4633,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
             0xA0: "VPP Off",
             0xA1: "Mode 6",
         },
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         initvalue=0xA1,
     ),
     #####
