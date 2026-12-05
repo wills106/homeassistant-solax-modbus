@@ -21,6 +21,23 @@ repos:
         args: ["custom_components/solax_modbus", "tests"]
         verbose: true
 
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: pretty-format-json
+        name: format manifest
+        alias: format-manifest
+        args: ["--autofix", "--indent=2", "--no-ensure-ascii", "--top-keys=domain,name"]
+        files: manifest.json
+        verbose: true
+      - id: pretty-format-json
+        name: format translations
+        alias: format-translations
+        args: ["--autofix", "--indent=2", "--no-ensure-ascii"]
+        files: ^custom_components/solax_modbus/
+        exclude: manifest.json
+        verbose: true
+  
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.14.14
     hooks:
