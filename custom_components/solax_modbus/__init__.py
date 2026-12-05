@@ -133,7 +133,7 @@ from .const import (
     matches_active_when,
 )
 from .core_modbus import async_prepare_core_connection, configured_core_connection
-from .device_registry_lookup import link_parent_device
+from .device_registry_lookup import device_info_as_dict, link_parent_device
 from .modbus_transport import (
     CoreModbusBackoff,
     CoreModbusTransport,
@@ -1240,19 +1240,20 @@ class SolaXModbusHub:
         # contains the identifiers key. The type for this parameter should be either
         # a dict-like object (HA <= 2026.10) or a class instance (HA > 2026.10).
         try:
-            identifiers = device_info.get("identifiers", None)
+            device_info_fields = device_info_as_dict(device_info)
         except (AttributeError, TypeError):
             _LOGGER.error(
                 "%s: device_group_key called with non-class/dict device_info! type=%s, value=%s", self._name, type(device_info), device_info
             )
             return ""
+        identifiers = device_info_fields.get("identifiers", None)
 
         # DEFENSIVE: Check if "identifiers" key existed and was not None
         if identifiers is None:
             _LOGGER.error(
                 "%s: device_group_key called with device_info with missing or empty 'identifiers' key! keys={%s}, device_info=%s",
                 self._name,
-                list(device_info.keys()),
+                list(device_info_fields.keys()),
                 device_info,
             )
             return ""
