@@ -2294,7 +2294,6 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         depends_on=["battery_capacity", "measured_power"],
         autorepeat_control="remotecontrol_power_control",
         autorepeat_dependencies=(
-            "selfuse_discharge_min_soc",
             "export_control_user_limit",
             "pv_power_total",
             "inverter_power",
