@@ -4582,7 +4582,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
     ),
     SolaxModbusSelectEntityDescription(
         name="Safety Timeout (Mode 1)",
-        key="remotecontrol_timeout",
+        key="export_duration_vpp",
         sensor_key="export_duration",
         device_group="vpp",
         register=0x9F,
