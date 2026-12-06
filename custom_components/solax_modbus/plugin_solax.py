@@ -2367,12 +2367,13 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         icon="mdi:battery-alert-variant",
     ),
     SolaxModbusButtonEntityDescription(
-        name="Grid Export",
+        name="Legacy Manual Mode Trigger",
         key="grid_export",
+        device_group="vpp_direct",
         register=0x51,
         icon="mdi:home-export-outline",
         command=1,
-        allowedtypes=AC | HYBRID | GEN3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
         entity_category=EntityCategory.CONFIG,
     ),
     #####
@@ -3278,8 +3279,9 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         icon="mdi:battery-sync",
     ),
     SolaxModbusNumberEntityDescription(
-        name="Grid Export Limit",
+        name="Legacy Manual Mode Power",
         key="grid_export_limit",
+        device_group="vpp_direct",
         register=0x52,
         fmt="i",
         native_min_value=-6000,
@@ -3287,7 +3289,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_step=100,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
-        allowedtypes=AC | HYBRID | GEN3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
         icon="mdi:home-export-outline",
     ),
     SolaxModbusNumberEntityDescription(
@@ -9110,11 +9112,12 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     ),
     SolaXModbusSensorEntityDescription(
         key="grid_export_limit",
+        device_group="vpp_direct",
         register=0x9C,
         scan_group=SCAN_GROUP_DEFAULT,
         register_type=REG_INPUT,
         register_data_type=REGISTER_S32,
-        allowedtypes=AC | HYBRID | GEN3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
