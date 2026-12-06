@@ -4372,7 +4372,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
             # 2: "Enabled Quantity Control",
             # 3: "Enabled SOC Target Control",
         },
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | VPP,
         initvalue=0,  # Disabled
         icon="mdi:transmission-tower",
     ),
@@ -11109,7 +11109,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         value_function=value_function_remotecontrol_autorepeat_remaining,
         depends_on=["_repeatUntil"],
         recompute_each_poll=True,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | VPP,
         icon="mdi:home-clock",
     ),
     SolaXModbusSensorEntityDescription(
@@ -11122,7 +11122,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         depends_on=[],
         allow_none=True,
         recompute_each_poll=True,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | VPP,
         icon="mdi:solar-power-variant",
         suggested_display_precision=0,
     ),
