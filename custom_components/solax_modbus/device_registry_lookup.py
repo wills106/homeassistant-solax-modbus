@@ -89,6 +89,27 @@ def link_parent_device(
     """
     parent_device = get_device_by_identifier(registry, parent_identifier, config_entry_id)
     if parent_device is not None and supports_via_device_id():
-        device_info["via_device_id"] = parent_device.id
+        device_info_set(device_info, "via_device_id", parent_device.id)
     else:
-        device_info["via_device"] = cast("tuple[str, str]", parent_identifier)
+        device_info_set(device_info, "via_device", cast("tuple[str, str]", parent_identifier))
+
+
+# HA 2026.12 turned ``DeviceInfo`` from a TypedDict (a plain dict at runtime) into a
+# dataclass. Its mapping-style access (``[...]``, ``.get()``, ``in``, ``.keys()``) is
+# deprecated and stops working in HA 2027.12.0, so these helpers use attribute access
+# and ``as_dict()`` on the dataclass, and plain dict access on older HA.
+
+
+def device_info_as_dict(device_info: Any) -> dict[str, Any]:
+    """Return the set fields of a ``DeviceInfo`` as a dict, without deprecated mapping access."""
+    if isinstance(device_info, dict):
+        return device_info
+    return cast(dict[str, Any], device_info.as_dict())
+
+
+def device_info_set(device_info: Any, key: str, value: Any) -> None:
+    """Set a ``DeviceInfo`` field (attribute on the dataclass, key on a dict)."""
+    if isinstance(device_info, dict):
+        device_info[key] = value
+    else:
+        setattr(device_info, key, value)

@@ -40,7 +40,7 @@ from .const import (
     value_function_enable_disable,
 )
 from .debug import get_debug_setting
-from .device_registry_lookup import link_parent_device
+from .device_registry_lookup import device_info_set, link_parent_device
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -386,7 +386,7 @@ def create_energy_dashboard_device_info(hub: Any, hass: Any = None) -> DeviceInf
     else:
         # Current HA's DeviceInfo no longer declares via_device; retain the legacy
         # mapping for older HA without checking it against the current TypedDict.
-        cast(dict[str, Any], device_info)["via_device"] = (DOMAIN, hub._name, INVERTER_IDENT)
+        device_info_set(device_info, "via_device", (DOMAIN, hub._name, INVERTER_IDENT))
     return device_info
 
 
