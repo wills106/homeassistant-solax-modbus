@@ -32,6 +32,10 @@ from custom_components.solax_modbus.const import (
     REGISTER_U16_MAX,
     REGISTER_U32,
     REGISTER_WORDS,
+    SCAN_GROUP_AUTO,
+    SCAN_GROUP_DEFAULT,
+    SCAN_GROUP_FAST,
+    SCAN_GROUP_MEDIUM,
     SLEEPMODE_LASTAWAKE,
     WRITE_DATA_LOCAL,
     WRITE_MULTI_MODBUS,
@@ -2505,6 +2509,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         entity_registry_enabled_default=False,
         allowedtypes=HYBRID,
         entity_category=EntityCategory.DIAGNOSTIC,
+        scan_group=SCAN_GROUP_DEFAULT,
         icon="mdi:clock",
     ),
     SolisModbusSensorEntityDescription(
@@ -3161,6 +3166,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         allowedtypes=HYBRID,
         icon="mdi:battery-heart",
         entity_category=EntityCategory.DIAGNOSTIC,
+        scan_group=SCAN_GROUP_DEFAULT,
     ),
     SolisModbusSensorEntityDescription(
         name="BMS Battery Voltage",
@@ -3198,6 +3204,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=HYBRID,
+        scan_group=SCAN_GROUP_DEFAULT,
     ),
     SolisModbusSensorEntityDescription(
         name="BMS Battery Discharge Limit",
@@ -3210,6 +3217,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=HYBRID,
+        scan_group=SCAN_GROUP_DEFAULT,
     ),
     SolisModbusSensorEntityDescription(
         name="House Load",
@@ -3328,6 +3336,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         key="total_battery_charge",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
         register=33161,
         register_type=REG_INPUT,
         register_data_type=REGISTER_U32,
@@ -3362,6 +3371,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         key="total_battery_discharge",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
         register=33165,
         register_type=REG_INPUT,
         register_data_type=REGISTER_U32,
@@ -3529,6 +3539,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=HYBRID | X1,
+        scan_group=SCAN_GROUP_DEFAULT,
     ),
     SolisModbusSensorEntityDescription(
         name="Battery Discharge Current Limit",
@@ -3540,6 +3551,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         allowedtypes=HYBRID | X1,
+        scan_group=SCAN_GROUP_DEFAULT,
     ),
     SolisModbusSensorEntityDescription(
         name="Battery Float Charge Voltage",
@@ -3553,6 +3565,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         entity_registry_enabled_default=False,
         allowedtypes=HYBRID,
         entity_category=EntityCategory.DIAGNOSTIC,
+        scan_group=SCAN_GROUP_DEFAULT,
     ),
     SolisModbusSensorEntityDescription(
         name="Battery Equalisation Charge Voltage",
@@ -3566,6 +3579,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         entity_registry_enabled_default=False,
         allowedtypes=HYBRID,
         entity_category=EntityCategory.DIAGNOSTIC,
+        scan_group=SCAN_GROUP_DEFAULT,
     ),
     SolisModbusSensorEntityDescription(
         name="Meter AC Voltage",
@@ -5224,6 +5238,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         entity_registry_enabled_default=False,
         allowedtypes=HYBRID,
         entity_category=EntityCategory.DIAGNOSTIC,
+        scan_group=SCAN_GROUP_DEFAULT,
         icon="mdi:check-network",
     ),
     SolisModbusSensorEntityDescription(
@@ -5236,6 +5251,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         entity_registry_enabled_default=True,
         allowedtypes=HYBRID,
         entity_category=EntityCategory.DIAGNOSTIC,
+        scan_group=SCAN_GROUP_DEFAULT,
         icon="mdi:information-outline",
     ),
     SolisModbusSensorEntityDescription(
@@ -5439,7 +5455,7 @@ ENERGY_DASHBOARD_MAPPING = EnergyDashboardMapping(
 plugin_instance = solis_fb00_plugin(
     ENERGY_DASHBOARD_MAPPING=ENERGY_DASHBOARD_MAPPING,
     plugin_name="Solis FB00",
-    plugin_manufacturer="Ginlog Solis",
+    plugin_manufacturer="Ginlong Solis",
     SENSOR_TYPES=SENSOR_TYPES,
     NUMBER_TYPES=NUMBER_TYPES,
     BUTTON_TYPES=BUTTON_TYPES,
@@ -5450,6 +5466,10 @@ plugin_instance = solis_fb00_plugin(
     # order16="big",
     order32="big",
     auto_block_ignore_readerror=True,
+    default_holding_scangroup=SCAN_GROUP_DEFAULT,
+    default_input_scangroup=SCAN_GROUP_AUTO,  # SCAN_GROUP_MEDIUM for slow changing units like temperature, kWh, ...
+    auto_default_scangroup=SCAN_GROUP_FAST,
+    auto_slow_scangroup=SCAN_GROUP_MEDIUM,
 )
 
 # Attach Energy Dashboard mapping to plugin instance
