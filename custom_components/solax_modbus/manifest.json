@@ -21,5 +21,5 @@
     "pymodbus>=3.8.3",
     "tmodbus[async-serial]>=0.5.0"
   ],
-  "version": "2026.11.04"
+  "version": "2026.12.01"
 }
