@@ -2503,6 +2503,7 @@ MAX_CURRENTS: list[tuple[str, int | float]] = [
     ("H3BD", 60),  # Gen5 X3 Ultra D
     ("H3BF", 60),  # Gen5 X3 Ultra F
     ("H3BG", 60),  # Gen5 X3 Ultra G
+    ("H3BH", 50),  # Gen5 X3 Ultra GLV
     ("10K", 50),  # Gen6 X3-Pro-G4
     ("8021", 160),  # X3-Aelio #1555: 160 A = 80 A x 2 battery ports
     ### All known Inverters added
@@ -2646,6 +2647,8 @@ MAX_EXPORT: list[tuple[str, int | float]] = [
     ("H3BG20", 20000),  # Gen5 X3 Ultra G
     ("H3BG25", 25000),  # Gen5 X3 Ultra G
     ("H3BG30", 30000),  # Gen5 X3 Ultra G
+    ("H3BH10", 10000),  # Gen5 X3 Ultra GLV
+    ("H3BH15", 15000),  # Gen5 X3 Ultra GLV
     ("10K04", 4000),  # Gen6 X3-Pro-G4
     ("10K05", 5000),  # Gen6 X3-Pro-G4
     ("10K06", 6000),  # Gen6 X3-Pro-G4
@@ -2679,7 +2682,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | VPP,
         native_min_value=-30000,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         initvalue=0,
@@ -2697,7 +2700,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | VPP,
         native_min_value=-4000,
         native_max_value=4000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfReactivePower.VOLT_AMPERE_REACTIVE,
         device_class=NumberDeviceClass.REACTIVE_POWER,
         initvalue=0,
@@ -2760,7 +2763,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         # Local mains-connection limit: use the data type's maximum, not the inverter rating.
         native_min_value=0,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         initvalue=20000,
@@ -2792,7 +2795,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         native_min_value=0,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         initvalue=30000,
@@ -2808,7 +2811,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         native_min_value=-30000,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         initvalue=0,
@@ -2914,7 +2917,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_max_value=60000,
         entity_category=EntityCategory.DIAGNOSTIC,
         initvalue=15000,
-        native_step=200,
+        native_step=1,
         entity_registry_enabled_default=False,
         write_method=WRITE_DATA_LOCAL,
     ),
@@ -3068,7 +3071,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=8000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=AC | HYBRID | GEN4,
@@ -3081,7 +3084,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=2500,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=AC | HYBRID | GEN | GEN2 | GEN3,
@@ -3095,7 +3098,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=6000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | X1,
@@ -3110,7 +3113,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_min_value=0,
         native_max_value=6000,
         scale=10,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | X3,
@@ -3249,7 +3252,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=8000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=AC | HYBRID | GEN4,
@@ -3286,7 +3289,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=-6000,
         native_max_value=6000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=AC | HYBRID | GEN3 | VPP,
@@ -3299,7 +3302,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=-5000,
         native_max_value=5000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=HYBRID | GEN2,
@@ -3464,7 +3467,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=15000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=HYBRID | GEN4 | GEN5,
@@ -3477,7 +3480,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=15000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=HYBRID | GEN4 | GEN5 | X1,
@@ -3490,7 +3493,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=15000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         scale=0.1,
@@ -3504,7 +3507,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=15000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=HYBRID | GEN4 | GEN5,
@@ -3517,7 +3520,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=15000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=HYBRID | GEN4 | GEN5 | X1,
@@ -3530,7 +3533,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=15000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         scale=0.1,
@@ -3544,7 +3547,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=15000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=HYBRID | GEN6,
@@ -3556,7 +3559,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=7500,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=HYBRID | GEN4 | GEN5 | GEN6 | X1,
@@ -3568,7 +3571,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=15000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=HYBRID | GEN4 | GEN5 | GEN6 | X3,
@@ -3658,7 +3661,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         active_when={"generator_control": ("Dry Contact",)},
         native_min_value=0,
         native_max_value=60000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         initvalue=0,
@@ -3680,7 +3683,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         register=0x7E,
         native_min_value=-30000,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         initvalue=0,
@@ -3718,7 +3721,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         register=0x80,
         native_min_value=-4000,
         native_max_value=4000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfReactivePower.VOLT_AMPERE_REACTIVE,
         device_class=NumberDeviceClass.REACTIVE_POWER,
         initvalue=0,
@@ -3756,7 +3759,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=60,  # seconds
         native_min_value=0,
         native_max_value=28800,
-        native_step=60,
+        native_step=1,
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
@@ -3788,7 +3791,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         register=0x84,
         native_min_value=0,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
         device_class=NumberDeviceClass.ENERGY,
         initvalue=0,
@@ -3808,7 +3811,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_max_value=30000,
         max_exceptions=MAX_EXPORT,  # rated power, e.g. X3-Aelio 60 kW, instead of a fixed 30 kW
         min_exceptions_minus=MAX_EXPORT,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         initvalue=0,
@@ -3828,7 +3831,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,  # seconds -
         native_min_value=0,
         native_max_value=28800,
-        native_step=60,
+        native_step=1,
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
@@ -3844,7 +3847,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         register=0x89,
         native_min_value=-30000,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         initvalue=0,
@@ -3862,7 +3865,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         register=0xA2,
         native_min_value=0,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         initvalue=15000,
@@ -3880,7 +3883,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         register=0xA4,
         native_min_value=-30000,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         initvalue=0,
@@ -3900,7 +3903,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=00,  # seconds
         native_min_value=0,
         native_max_value=28800,
-        native_step=60,
+        native_step=1,
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
@@ -3935,7 +3938,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,  # seconds -
         native_min_value=0,
         native_max_value=28800,
-        native_step=60,
+        native_step=1,
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
@@ -3954,7 +3957,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=MIC | GEN2 | X1,
@@ -3982,7 +3985,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=MIC | GEN4,
@@ -3994,7 +3997,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=MIC | GEN3,
@@ -4006,7 +4009,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=MIC | GEN2 | X3,
@@ -4018,7 +4021,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=MIC | GEN2 | X3,
@@ -4063,7 +4066,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         fmt="i",
         native_min_value=0,
         native_max_value=30000,
-        native_step=100,
+        native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         allowedtypes=MIC | GEN4,
@@ -13756,38 +13759,14 @@ class solax_plugin(plugin_base):
             seriesnumber = "unknown"
 
         # derive invertertupe from seriiesnumber
-        if seriesnumber.startswith("L30"):
-            invertertype = HYBRID | GEN2 | X1  # Gen2 X1 SK-TL 3kW
+        if seriesnumber.startswith(("L30", "L37", "L50")):
+            invertertype = HYBRID | GEN2 | X1  # Gen2 X1 SK-TL 3-5kW
             self.inverter_model = f"X1-Hybrid-{seriesnumber[1:2]}.{seriesnumber[2:3]}kW SK-TL"
-        elif seriesnumber.startswith("U30"):
-            invertertype = HYBRID | GEN2 | X1  # Gen2 X1 SK-SU 3kW
+        elif seriesnumber.startswith(("U30", "U37", "U50")):
+            invertertype = HYBRID | GEN2 | X1  # Gen2 X1 SK-SU 3-5kW
             self.inverter_model = f"X1-Hybrid-{seriesnumber[1:2]}.{seriesnumber[2:3]}kW SK-SU"
-        elif seriesnumber.startswith("L37"):
-            invertertype = HYBRID | GEN2 | X1  # Gen2 X1 SK-TL 3.7kW Untested
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[1:2]}.{seriesnumber[2:3]}kW SK-TL"
-        elif seriesnumber.startswith("U37"):
-            invertertype = HYBRID | GEN2 | X1  # Gen2 X1 SK-SU 3.7kW Untested
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[1:2]}.{seriesnumber[2:3]}kW SK-SU"
-        elif seriesnumber.startswith("L50"):
-            invertertype = HYBRID | GEN2 | X1  # Gen2 X1 SK-TL 5kW
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[1:2]}.{seriesnumber[2:3]}kW SK-TL"
-        elif seriesnumber.startswith("U50"):
-            invertertype = HYBRID | GEN2 | X1  # Gen2 X1 SK-SU 5kW
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[1:2]}.{seriesnumber[2:3]}kW SK-SU"
-        elif seriesnumber.startswith("H1E"):
-            invertertype = HYBRID | GEN3 | X1  # Gen3 X1 Early
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[3:4]}.{seriesnumber[4:5]}kW"
-        elif seriesnumber.startswith("H1I"):
-            invertertype = HYBRID | GEN3 | X1  # Gen3 X1 Alternative
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[3:4]}.{seriesnumber[4:5]}kW"
-        elif seriesnumber.startswith("HCC"):
-            invertertype = HYBRID | GEN3 | X1  # Gen3 X1 Alternative
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[3:4]}.{seriesnumber[4:5]}kW"
-        elif seriesnumber.startswith("HUE"):
-            invertertype = HYBRID | GEN3 | X1  # Gen3 X1 Late
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[3:4]}.{seriesnumber[4:5]}kW"
-        elif seriesnumber.startswith("XRE"):
-            invertertype = HYBRID | GEN3 | X1  # Gen3 X1 Alternative
+        elif seriesnumber.startswith(("H1E", "H1I", "HCC", "HUE", "HUI", "XRE")):
+            invertertype = HYBRID | GEN3 | X1  # Gen3 X1
             self.inverter_model = f"X1-Hybrid-{seriesnumber[3:4]}.{seriesnumber[4:5]}kW"
         elif seriesnumber.startswith("XAC"):
             invertertype = AC | GEN3 | X1  # X1AC
@@ -13798,75 +13777,30 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith("H3DE"):
             invertertype = HYBRID | GEN3 | X3  # Gen3 X3
             self.inverter_model = f"X3-Hybrid-{seriesnumber[3:5]}kW"
-        elif seriesnumber.startswith("H3E"):
+        elif seriesnumber.startswith(("H3E", "H3LE", "H3PE", "H3UE")):
             invertertype = HYBRID | GEN3 | X3  # Gen3 X3
             self.inverter_model = f"X3-Hybrid-{seriesnumber[4:6]}kW"
-        elif seriesnumber.startswith("H3LE"):
-            invertertype = HYBRID | GEN3 | X3  # Gen3 X3
-            self.inverter_model = f"X3-Hybrid-{seriesnumber[4:6]}kW"
-        elif seriesnumber.startswith("H3PE"):
-            invertertype = HYBRID | GEN3 | X3  # Gen3 X3
-            self.inverter_model = f"X3-Hybrid-{seriesnumber[4:6]}kW"
-        elif seriesnumber.startswith("H3UE"):
-            invertertype = HYBRID | GEN3 | X3  # Gen3 X3
-            self.inverter_model = f"X3-Hybrid-{seriesnumber[4:6]}kW"
-        elif seriesnumber.startswith("F3D"):
+        elif seriesnumber.startswith(("F3D", "F3E")):
             invertertype = AC | GEN3 | X3  # RetroFit
             self.inverter_model = "X3-RetroFit"
-        elif seriesnumber.startswith("F3E"):
-            invertertype = AC | GEN3 | X3  # RetroFit
-            self.inverter_model = "X3-RetroFit"
-        elif seriesnumber.startswith("63130"):
-            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 3.0kW (TIGO TSI 3kW)
+        elif seriesnumber.startswith(("63130", "63150", "63160")):
+            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 3.0-6.0kW (TIGO TSI 3kW-6kW)
             self.inverter_model = f"X1-TIGO-TSI-{seriesnumber[3:4]}.{seriesnumber[4:5]}kW"
-        elif seriesnumber.startswith("63150"):
-            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 5.0kW
-            self.inverter_model = f"X1-TIGO-TSI-{seriesnumber[3:4]}.{seriesnumber[4:5]}kW"
-        elif seriesnumber.startswith("63160"):
-            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 6.0kW (TIGO TSI-6K1D)
-            self.inverter_model = f"X1-TIGO-TSI-{seriesnumber[3:4]}.{seriesnumber[4:5]}kW"
-        elif seriesnumber.startswith("H43"):
-            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 3kW / 3.7kW
+        elif seriesnumber.startswith(("H43", "H44", "H450", "H460", "H475")):
+            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 3kW-7.5kW
             self.inverter_model = f"X1-Hybrid-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
-        elif seriesnumber.startswith("H44"):
-            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 alt 5kW
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
-        elif seriesnumber.startswith("H450"):
-            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 5.0kW
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
-        elif seriesnumber.startswith("H460"):
-            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 6kW?
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
-        elif seriesnumber.startswith("H475"):
-            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 7.5kW
-            self.inverter_model = f"X1-Hybrid-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
-        elif seriesnumber.startswith("F43"):
-            invertertype = AC | GEN4 | X1  # RetroFit X1 3kW / 3.7kW?
-            self.inverter_model = f"X1-RetroFit-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
-        elif seriesnumber.startswith("F450"):
-            invertertype = AC | GEN4 | X1  # RetroFit 5kW
-            self.inverter_model = f"X1-RetroFit-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
-        elif seriesnumber.startswith("F460"):
-            invertertype = AC | GEN4 | X1  # RetroFit X1 6kW?
-            self.inverter_model = f"X1-RetroFit-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
-        elif seriesnumber.startswith("F475"):
-            invertertype = AC | GEN4 | X1  # RetroFit X1 7.5kW?
+        elif seriesnumber.startswith(("F43", "F450", "F460", "F475")):
+            invertertype = AC | GEN4 | X1  # RetroFit X1 3kW-7.5kW
             self.inverter_model = f"X1-RetroFit-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
         elif seriesnumber.startswith("PRE"):
             invertertype = AC | GEN4 | X1  # RetroFit
             self.inverter_model = "X1-RetroFit"
-        elif seriesnumber.startswith("H53"):
-            invertertype = HYBRID | GEN5 | X1  # X1-IES 3.7kW?
-            self.inverter_model = f"X1-IES-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
-        elif seriesnumber.startswith("H55"):
-            invertertype = HYBRID | GEN5 | X1 | MPPT3  # X1-IES 5kW?
-            self.inverter_model = f"X1-IES-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
-        elif seriesnumber.startswith("H56"):
-            invertertype = HYBRID | GEN5 | X1 | MPPT3  # X1-IES 6kW?
-            self.inverter_model = f"X1-IES-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
-        elif seriesnumber.startswith("H58"):
-            invertertype = HYBRID | GEN5 | X1 | MPPT3  # X1-IES 8kW
-            self.inverter_model = f"X1-IES-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
+        elif seriesnumber.startswith(("H53", "H55", "H56", "H58")):
+            invertertype = HYBRID | GEN5 | X1  # X1-IES 3.7kW-8kW
+            kw_string = f"{seriesnumber[2:3]}.{seriesnumber[3:4]}"
+            if float(kw_string) >= 5:
+                invertertype |= MPPT3
+            self.inverter_model = f"X1-IES-{kw_string}kW"
         elif seriesnumber.startswith("10M"):
             kw_value = int(seriesnumber[3:5], 16)
             invertertype = HYBRID | GEN6 | X1
@@ -13878,10 +13812,7 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith("63110"):
             invertertype = HYBRID | GEN4 | X3  # TIGO TSI X3
             self.inverter_model = "X3-TIGO TSI"
-        elif seriesnumber.startswith("H31"):
-            invertertype = HYBRID | GEN4 | X3  # TIGO TSI X3
-            self.inverter_model = "X3-TIGO TSI"
-        elif seriesnumber.startswith(("H34", "N34")):
+        elif seriesnumber.startswith(("H31", "H34", "N34")):
             invertertype = HYBRID | GEN4 | X3  # Gen4 X3 5-15kW
             self.inverter_model = f"X3-Hybrid-{int(seriesnumber[4:6])}kW"
         elif seriesnumber.startswith("H3VC83"):
@@ -13890,123 +13821,54 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith("F34"):
             invertertype = AC | GEN4 | X3  # Gen4 X3 FIT
             self.inverter_model = "X3-RetroFit"
-        elif seriesnumber.startswith("H35A0"):
-            invertertype = HYBRID | GEN5 | X3  # X3-IES 4-8kW A
+        elif seriesnumber.startswith(("H35A0", "P35A0", "H35F0")):
+            invertertype = HYBRID | GEN5 | X3  # X3-IES 4-8kW A/P/F
             self.inverter_model = f"X3-IES-{seriesnumber[5:6]}kW"
-        elif seriesnumber.startswith("H35A1"):
-            invertertype = HYBRID | GEN5 | X3  # X3-IES 10-15kW A
+        elif seriesnumber.startswith(("H35A1", "H35F1")):
+            invertertype = HYBRID | GEN5 | X3  # X3-IES 10-15kW A/F
             self.inverter_model = f"X3-IES-{seriesnumber[4:6]}kW"
-        elif seriesnumber.startswith("P35A0"):
-            invertertype = HYBRID | GEN5 | X3  # X3-IES 4-8kW P
-            self.inverter_model = f"X3-IES-{seriesnumber[5:6]}kW"
-        elif seriesnumber.startswith("P35A1"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3-IES 10-15kW P
+        elif seriesnumber.startswith(("P35G1", "P35A1")):
+            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3-IES 10-15kW P/G
             self.inverter_model = f"X3-IES-{seriesnumber[4:6]}kW"
-        elif seriesnumber.startswith("H35F0"):
-            invertertype = HYBRID | GEN5 | X3  # X3-IES 4-8kW F
-            self.inverter_model = f"X3-IES-{seriesnumber[5:6]}kW"
-        elif seriesnumber.startswith("H35F1"):
-            invertertype = HYBRID | GEN5 | X3  # X3-IES 10-15kW F
-            self.inverter_model = f"X3-IES-{seriesnumber[4:6]}kW"
-        elif seriesnumber.startswith("P35G1"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3-IES-P 10-15kW G
-            self.inverter_model = f"X3-IES-{seriesnumber[4:6]}kW"
-        elif seriesnumber.startswith(("H3BC15L", "H3BC15M")):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 15KP C #1668
-            self.inverter_model = "X3-Ultra-15kW"
-        elif seriesnumber.startswith("H3BC15"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra C
-            self.inverter_model = "X3-Ultra-15kW"
+        elif seriesnumber.startswith(("H3BC15L", "H3BC15M", "H3BC20L", "H3BC20K", "H3BC25", "H3BC30")):
+            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra C 3MPPT
+            self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
+        elif seriesnumber.startswith(("H3BC15", "H3BC20")):
+            invertertype = HYBRID | GEN5 | X3  # X3 Ultra C 15kW-20kW 2MPPT
+            self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith("H3BC19"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra C
+            invertertype = HYBRID | GEN5 | X3  # X3 Ultra C 19.9kW 2MPPT
             self.inverter_model = "X3-Ultra-19.9kW"
-        elif seriesnumber.startswith("H3BC20L"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 20KP C
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BC20K"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 20KP C #1668
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BC20"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra C
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BC25"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra C
-            self.inverter_model = "X3-Ultra-25kW"
-        elif seriesnumber.startswith("H3BC30"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra C
-            self.inverter_model = "X3-Ultra-30kW"
-        elif seriesnumber.startswith("H3BD15L"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 15KP D #1668
-            self.inverter_model = "X3-Ultra-15kW"
-        elif seriesnumber.startswith("H3BD15"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra D
-            self.inverter_model = "X3-Ultra-15kW"
+        elif seriesnumber.startswith(("H3BD15L", "H3BD20L", "H3BD20K", "H3BD25", "H3BD30")):
+            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra D 3MPPT
+            self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
+        elif seriesnumber.startswith(("H3BD15", "H3BD20")):
+            invertertype = HYBRID | GEN5 | X3  # X3 Ultra D 15kW-20kW 2MPPT
+            self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith("H3BD19"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra D
+            invertertype = HYBRID | GEN5 | X3  # X3 Ultra D 19.9kW 2MPPT
             self.inverter_model = "X3-Ultra-19.9kW"
-        elif seriesnumber.startswith("H3BD20L"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 20KP D
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BD20K"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 20KP D #1668
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BD20"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra D
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BD25"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra D
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BD30"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra D
-            self.inverter_model = "X3-Ultra-30kW"
-        elif seriesnumber.startswith(("H3BF15L", "H3BF15K")):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 15KP F #1668
-            self.inverter_model = "X3-Ultra-15kW"
-        elif seriesnumber.startswith("H3BF15"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra F
-            self.inverter_model = "X3-Ultra-15kW"
+        elif seriesnumber.startswith(("H3BF15L", "H3BF15K", "H3BF20L", "H3BF20K", "H3BF25", "H3BF30")):
+            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra F 3MPPT
+            self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
+        elif seriesnumber.startswith(("H3BF15", "H3BF20")):
+            invertertype = HYBRID | GEN5 | X3  # X3 Ultra F 15kW-20kW 2MPPT
+            self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith("H3BF19"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra F
+            invertertype = HYBRID | GEN5 | X3  # X3 Ultra F 19.9kW 2MPPT
             self.inverter_model = "X3-Ultra-19.9kW"
-        elif seriesnumber.startswith("H3BF20L"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 20KP F
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BF20K"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 20KP F #1668
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BF20"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra F
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BF25"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra F
-            self.inverter_model = "X3-Ultra-25kW"
-        elif seriesnumber.startswith("H3BF30"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra F
-            self.inverter_model = "X3-Ultra-30kW"
-        elif seriesnumber.startswith("H3BG15L"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 15KP G #1668
-            self.inverter_model = "X3-Ultra-15kW"
-        elif seriesnumber.startswith("H3BG15"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra G
-            self.inverter_model = "X3-Ultra-15kW"
+        elif seriesnumber.startswith(("H3BG15L", "H3BG20L", "H3BG20K", "H3BG25", "H3BG30")):
+            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra G 3MPPT
+            self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
+        elif seriesnumber.startswith(("H3BG15", "H3BG20")):
+            invertertype = HYBRID | GEN5 | X3  # X3 Ultra G 15kW-20kW 2MPPT
+            self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith("H3BG19"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra G
+            invertertype = HYBRID | GEN5 | X3  # X3 Ultra G 19.9kW 2MPPT
             self.inverter_model = "X3-Ultra-19.9kW"
-        elif seriesnumber.startswith("H3BG20L"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 20KP G
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BG20K"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra 20KP G #1668
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BG20"):
-            invertertype = HYBRID | GEN5 | X3  # X3 Ultra G
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BG25"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra G
-            self.inverter_model = "X3-Ultra-20kW"
-        elif seriesnumber.startswith("H3BG30"):
-            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra G
-            self.inverter_model = "X3-Ultra-30kW"
+        elif seriesnumber.startswith(("H3BH10", "H3BH15")):
+            invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3-ULT-GLV 3MPPT
+            self.inverter_model = f"X3-Ultra-GLV-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith("10K"):
             kw_value = int(seriesnumber[3:5], 16)
             invertertype = HYBRID | GEN6 | X3  # X3-HYB-G4 PRO
@@ -14016,118 +13878,46 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith("8021"):
             invertertype = HYBRID | GEN5 | MPPT5 | X3  # X3-Aelio #1555, Contains 5 or 6 MPPT depending on size
             self.inverter_model = "X3-Aelio"
-        elif seriesnumber.startswith("XAU"):
+        elif seriesnumber.startswith(("XAU", "XBE")):
             invertertype = MIC | GEN2 | X1  # X1-Boost
             self.inverter_model = "X1-Boost"
-        elif seriesnumber.startswith("XB3"):
-            invertertype = MIC | GEN3 | X1  # X1-Boost G3
-            self.inverter_model = "X1-Boost"
-        elif seriesnumber.startswith("XBE"):
-            invertertype = MIC | GEN2 | X1  # X1-Boost
-            self.inverter_model = "X1-Boost"
-        elif seriesnumber.startswith("XBU"):
+        elif seriesnumber.startswith(("XB3", "XBU")):
             invertertype = MIC | GEN3 | X1  # X1-Boost G3 #2351
             self.inverter_model = "X1-Boost"
-        elif seriesnumber.startswith("XAT"):
-            invertertype = MIC | GEN3 | X1  # X1-Mini G3 #1340
-            self.inverter_model = "X1-Mini"
-        elif seriesnumber.startswith("XM2"):
-            invertertype = MIC | GEN3 | X1  # X1-Mini G3 #2153
-            self.inverter_model = "X1-Mini"
-        elif seriesnumber.startswith("XM3"):
+        elif seriesnumber.startswith(("XAT", "XM2", "XM3", "XMA")):
             invertertype = MIC | GEN3 | X1  # X1-Mini G3
             self.inverter_model = "X1-Mini"
-        elif seriesnumber.startswith("XB4"):
+        elif seriesnumber.startswith(("XB4", "ZA4")):
             invertertype = MIC | GEN4 | X1  # X1-Boost G4
             self.inverter_model = "X1-Boost"
         elif seriesnumber.startswith("XM4"):
             invertertype = MIC | GEN4 | X1  # X1-Mini G4
             self.inverter_model = "X1-Mini"
-        elif seriesnumber.startswith("XMA"):
-            invertertype = MIC | GEN3 | X1  # X1-Mini G3
-            self.inverter_model = "X1-Mini"
-        elif seriesnumber.startswith("ZA4"):
-            invertertype = MIC | GEN4 | X1  # X1-Boost G4
-            self.inverter_model = "X1-Boost"
         elif seriesnumber.startswith("XST"):
             invertertype = MIC | GEN4 | X1 | MPPT3  # X1-SMART-G2 (Gen4 Registers)
             self.inverter_model = "X1-SMART-G2"
-        elif seriesnumber.startswith("MC103T"):
+        elif seriesnumber.startswith(("MC103T", "MC402T", "MC502T", "MC602T", "MC702T", "MC802T", "MC803T")):
             invertertype = MIC | GEN | X3  # MIC X3
+            self.inverter_model = "X3-MIC"
+        elif seriesnumber.startswith("MCU08T"):
+            invertertype = MIC | GEN | X3  # MIC X3 8kW
             self.inverter_model = "X3-MIC"
         elif seriesnumber.startswith("MP153T"):
             invertertype = MIC | GEN | X3  # MIC X3
             self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC402T"):
-            invertertype = MIC | GEN | X3  # MIC X3 #1339
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC502T"):
-            invertertype = MIC | GEN | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MU502T"):
-            invertertype = MIC | GEN | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC602T"):
-            invertertype = MIC | GEN | X3  # MIC X3 6kW
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MU602T"):
-            invertertype = MIC | GEN | X3  # MIC X3 6kW
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC702T"):
-            invertertype = MIC | GEN | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MU702T"):
-            invertertype = MIC | GEN | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC802T"):
-            invertertype = MIC | GEN | X3  # MIC X3 8kW
-        elif seriesnumber.startswith("MCU08T"):
-            invertertype = MIC | GEN | X3  # MIC X3 8kW
-        elif seriesnumber.startswith("MU802T"):
-            invertertype = MIC | GEN | X3  # MIC X3
-        elif seriesnumber.startswith("MC803T"):
-            invertertype = MIC | GEN | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MU803T"):
-            invertertype = MIC | GEN | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MU902T"):
-            invertertype = MIC | GEN | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MU103T"):
+        elif seriesnumber.startswith(("MU502T", "MU602T", "MU702T", "MU802T", "MU803T", "MU902T", "MU103T")):
             invertertype = MIC | GEN | X3  # MIC X3
             self.inverter_model = "X3-MIC"
         elif seriesnumber.startswith("MC806T"):
             invertertype = MIC | GEN2 | X3  # MIC X3
             self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MU806T"):
-            invertertype = MIC | GEN2 | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
         elif seriesnumber.startswith("MC106T"):
             invertertype = MIC | GEN2 | X3  # MIC X3
             self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC203T"):
+        elif seriesnumber.startswith(("MC203T", "MC204T", "MC205T", "MC206T", "MC208T", "MC210T", "MC212T", "MC215T")):
             invertertype = MIC | GEN2 | X3  # MIC X3
             self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC204T"):
-            invertertype = MIC | GEN2 | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC205T"):
-            invertertype = MIC | GEN2 | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC206T"):
-            invertertype = MIC | GEN2 | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC208T"):
-            invertertype = MIC | GEN2 | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC210T"):
-            invertertype = MIC | GEN2 | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC212T"):
-            invertertype = MIC | GEN2 | X3  # MIC X3
-            self.inverter_model = "X3-MIC"
-        elif seriesnumber.startswith("MC215T"):
+        elif seriesnumber.startswith("MU806T"):
             invertertype = MIC | GEN2 | X3  # MIC X3
             self.inverter_model = "X3-MIC"
         elif seriesnumber.startswith("MP156T"):
