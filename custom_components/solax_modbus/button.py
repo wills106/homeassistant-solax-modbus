@@ -77,6 +77,7 @@ class SolaXModbusButton(ButtonEntity):
     """Representation of an SolaX Modbus button."""
 
     _attr_has_entity_name = True
+    entity_description: BaseModbusButtonEntityDescription
 
     def __init__(
         self,
@@ -98,6 +99,7 @@ class SolaXModbusButton(ButtonEntity):
         self._register = button_info.register
         self._command = button_info.command
         self._attr_icon = button_info.icon
+        self.entity_description = button_info
         self._attr_entity_category = button_info.entity_category
         self._write_method = button_info.write_method
 
@@ -108,7 +110,8 @@ class SolaXModbusButton(ButtonEntity):
 
     @property
     def unique_id(self) -> str | None:
-        return f"{self._platform_name}_{self._key}"
+        identity_key = self.entity_description.unique_id_key or self._key
+        return f"{self._platform_name}_{identity_key}"
 
     async def async_press(self) -> None:
         """Write the button value."""

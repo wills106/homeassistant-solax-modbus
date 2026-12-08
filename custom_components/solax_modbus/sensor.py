@@ -112,17 +112,22 @@ def empty_input_device_group_lambda() -> SimpleNamespace:
     )
 
 
+def descriptor_unique_id(descriptor: BaseModbusSensorEntityDescription, platform_name: str) -> str:
+    identity_key = descriptor.unique_id_key or descriptor.key
+    return f"{platform_name}_{identity_key}"
+
+
 def is_entity_enabled(
     hass: HomeAssistant,
     hub: Any,
-    descriptor: Any,
+    sensor: SensorEntity,
+    descriptor: BaseModbusSensorEntityDescription,
     use_default: bool = False,
     platform_name: str | None = None,
 ) -> bool:
     """Check if entity is enabled in registry."""
     # simple test, more complex counterpart is should_register_be_loaded
-    unique_id_prefix = platform_name or hub._name
-    unique_id = f"{unique_id_prefix}_{descriptor.key}"
+    unique_id = sensor.unique_id or descriptor_unique_id(descriptor, platform_name or hub._name)
     registry = er.async_get(hass)
     entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
     if entity_id:
@@ -590,7 +595,7 @@ class SolaXModbusSensor(SensorEntity):
 
     @property
     def unique_id(self) -> str | None:
-        return f"{self._platform_name}_{self.entity_description.key}"
+        return descriptor_unique_id(self.entity_description, self._platform_name)
 
     @property
     def native_value(self) -> Any:
@@ -1112,7 +1117,7 @@ def entityToListSingle(
     if newdescr.register < 0:  # entity without modbus address
         if newdescr.value_function and newdescr.internal:
             computedRegs[newdescr.key] = newdescr
-        elif not newdescr.value_function and is_entity_enabled(hub._hass, hub, newdescr, use_default=True, platform_name=hub_name):
+        elif not newdescr.value_function and is_entity_enabled(hub._hass, hub, sensor, newdescr, use_default=True, platform_name=hub_name):
             _LOGGER.warning("%s: entity without modbus register address and without value_function found: %s", hub_name, newdescr.key)
     else:
         # target group
