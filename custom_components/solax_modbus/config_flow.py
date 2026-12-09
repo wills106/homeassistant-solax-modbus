@@ -494,6 +494,9 @@ else:  # for older versions - REMOVE SOON
 
 
 class ConfigFlowHandler(SchemaConfigFlowHandler, domain=DOMAIN):
+    VERSION = 1
+    MINOR_VERSION = 2
+    
     # Handle a config or options flow for Utility Meter.
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
