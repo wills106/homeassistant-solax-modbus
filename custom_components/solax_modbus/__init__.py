@@ -339,6 +339,7 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
     _LOGGER.info("Migration to version %s successful", config_entry.version)
     return True
 
+
 # Migrate Growatt VPP registers
 
 RENAMED_KEYS: dict[str, dict[str, str]] = {
