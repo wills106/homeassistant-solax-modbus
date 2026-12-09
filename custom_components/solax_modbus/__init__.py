@@ -339,6 +339,86 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
     _LOGGER.info("Migration to version %s successful", config_entry.version)
     return True
 
+# Migrate Growatt VPP registers
+
+RENAMED_KEYS: dict[str, dict[str, str]] = {
+    "growatt": {
+        "vpp_status": "vpp_status_vpp",
+        "vpp_ac_charge_max_power": "ac_charge_max_power_vpp",
+        "vpp_ac_charge_max_power_2": "ac_charge_max_power_2_vpp",
+        "vpp_remote_control": "vpp_remote_control_vpp",
+        "vpp_time": "vpp_time_vpp",
+        "vpp_power": "vpp_power_vpp",
+        "vpp_allow_ac_charging": "allow_ac_charging_vpp",
+        "battery_operating_status_VPP": "battery_operating_status_vpp",
+    },
+}
+
+RENAMED_ENTITY_IDS: dict[str, str] = {
+    "vpp_ac_charge_max_power": "ac_charge_max_power_vpp",
+    "vpp_ac_charge_max_power_2": "ac_charge_max_power_2_vpp",
+    "vpp_allow_ac_charging": "allow_ac_charging_vpp",
+}
+
+async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
+    """Migrate old entry."""
+    if config_entry.version > 1:
+        _LOGGER.error("Cannot migrate config entry %s: version %s is newer than supported", config_entry.title, config_entry.version)
+        return False  # created by a newer version, cannot downgrade
+
+    if config_entry.minor_version < 2:
+        _LOGGER.debug("Migrating %s from version %s.%s", config_entry.title, config_entry.version, config_entry.minor_version)
+        plugin = str(config_entry.options.get(CONF_PLUGIN, ""))
+        plugin = plugin.split("plugin_", 1)[-1].removesuffix(".py")  # legacy path style
+        renames = RENAMED_KEYS.get(plugin, {})
+        prefix = f"{config_entry.options[CONF_NAME]}_"  # unique_id = f"{hub name}_{key}"
+        registry = er.async_get(hass)
+        migrated = skipped = failed = 0
+
+        for ent in er.async_entries_for_config_entry(registry, config_entry.entry_id):
+            old_key = ent.unique_id.removeprefix(prefix)
+            if old_key not in renames:
+                continue
+
+            update = {"new_unique_id": prefix + renames[old_key]}
+            if registry.async_get_entity_id(ent.domain, ent.platform, update["new_unique_id"]):
+                _LOGGER.warning("%s: skipping %s, unique_id %s already exists", prefix, ent.entity_id, update["new_unique_id"])
+                skipped += 1
+                continue
+
+            new_slug = RENAMED_ENTITY_IDS.get(old_key)
+            if new_slug and ent.entity_id.endswith(f"_{old_key}"):
+                new_eid = ent.entity_id.removesuffix(old_key) + new_slug
+                if registry.async_get(new_eid):
+                    _LOGGER.warning("%s: keeping entity_id %s, %s already exists", prefix, ent.entity_id, new_eid)
+                else:
+                    update["new_entity_id"] = new_eid
+
+            try:
+                registry.async_update_entity(ent.entity_id, **update)
+            except ValueError as err:
+                _LOGGER.error("%s: failed to migrate %s with %s: %s", prefix, ent.entity_id, update, err)
+                failed += 1
+                continue
+            _LOGGER.info(
+                "%s: migrated %s: unique_id %s -> %s%s",
+                prefix,
+                ent.entity_id,
+                ent.unique_id,
+                update["new_unique_id"],
+                f", entity_id -> {update['new_entity_id']}" if "new_entity_id" in update else "",
+            )
+            migrated += 1
+
+        if failed:
+            # keep minor_version unchanged so the migration is retried on the next start
+            _LOGGER.error("%s: migration incomplete: %d migrated, %d skipped, %d failed", prefix, migrated, skipped, failed)
+            return True
+
+        hass.config_entries.async_update_entry(config_entry, minor_version=2)
+        _LOGGER.info("%s: migration to version 1.2 successful: %d migrated, %d skipped", prefix, migrated, skipped)
+    return True
+
 
 def _load_plugin(plugin_name: str) -> ModuleType:
     _LOGGER.info("trying to load plugin - plugin_name: %s", plugin_name)
