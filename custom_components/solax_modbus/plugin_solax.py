@@ -7945,8 +7945,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
-        name="PV Power Total",
-        key="pv_power_total",
+        name="PV Power Raw Total",
+        key="pv_power_raw_total",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10819,7 +10819,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        allowedtypes=HYBRID | GEN | GEN2 | GEN3,
+        allowedtypes=HYBRID,
         blacklist=["PRI"],  # X1-FIT has no DC PV input
         depends_on=[
             "pv_power_1",
@@ -10829,25 +10829,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
             "pv_power_5",
             "pv_power_6",
         ],
-        icon="mdi:solar-power-variant",
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="PV Power Total",
-        key="pv_power_total",
-        value_function=value_function_pv_power_total,
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        modbus_max=99,
-        allowedtypes=HYBRID | GEN4 | GEN5 | GEN6,
-        depends_on=[
-            "pv_power_1",
-            "pv_power_2",
-            "pv_power_3",
-            "pv_power_4",
-            "pv_power_5",
-            "pv_power_6",
-        ],
+        optional_depends_on=["pv_power_raw_total"],
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(

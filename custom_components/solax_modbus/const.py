@@ -557,9 +557,15 @@ def value_str_default(val: Any, default: str) -> str:
 
 def value_function_pv_power_total(initval: Any, descr: Any, datadict: dict[str, Any]) -> int | float:
     """Calculate total PV power from all strings."""
-    # changed: for performance reasons, we should not iterate over the entire datadict every polling cycle (contains hundreds ...)
-    total: int | float = 0
+    # If we have a raw total register, try that first, looking for a non-zero value.
+    total: int | float = datadict.get("pv_power_raw_total", 0)
+    if total:
+        return int(total)
+    # Otherwise sum individuals for cases where there is no raw total, or the total register
+    # is unreliable (returns 0 always). This will also happen if raw total does actually work
+    # but there is currently no PV, in which case individuals should sum to zero anyway.
     i = 1
+    total = 0
     while i <= MAX_PVSTRINGS:
         v = datadict.get(f"pv_power_{i}", None)
         if v is None:
