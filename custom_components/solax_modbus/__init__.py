@@ -1736,15 +1736,15 @@ class SolaXModbusHub:
         transport = getattr(self, "_transport", None)
         return transport if isinstance(transport, CoreModbusUnitTransport) else None
 
-    async def async_read_holding_registers(self, unit: int, address: int, count: int, skip_recovery_holdoff: bool = False) -> Any:
+    async def async_read_holding_registers(self, unit: int, address: int, count: int, **kwargs: Any) -> Any:
         """Read holding registers."""
-        return await self._async_read_registers("holding", unit, address, count, skip_recovery_holdoff)
+        return await self._async_read_registers("holding", unit, address, count, **kwargs)
 
-    async def async_read_input_registers(self, unit: int, address: int, count: int, skip_recovery_holdoff: bool = False) -> Any:
+    async def async_read_input_registers(self, unit: int, address: int, count: int, **kwargs: Any) -> Any:
         """Read input registers."""
-        return await self._async_read_registers("input", unit, address, count, skip_recovery_holdoff)
+        return await self._async_read_registers("input", unit, address, count, **kwargs)
 
-    async def _async_read_registers(self, register_type: str, unit: int, address: int, count: int, skip_recovery_holdoff: bool = False) -> Any:
+    async def _async_read_registers(self, register_type: str, unit: int, address: int, count: int, **kwargs: Any) -> Any:
         """Read registers through the configured transport."""
         async with self._lock:
             if getattr(self, "_stopping", False):
@@ -1753,9 +1753,7 @@ class SolaXModbusHub:
                 return None
             try:
                 _LOGGER.debug("%s: READ %s device=%s addr=0x%x cnt=%s", self._name, register_type.upper(), unit, address, count)
-                response = await self._track_task(
-                    self._transport.read(register_type, unit, address, count, skip_recovery_holdoff=skip_recovery_holdoff)
-                )
+                response = await self._track_task(self._transport.read(register_type, unit, address, count, **kwargs))
             except CoreModbusBackoff:
                 # No request was sent. Callers must not turn this into a bad
                 # register, an additional block failure or another sleep event.
