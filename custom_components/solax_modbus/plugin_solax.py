@@ -30,6 +30,7 @@ from custom_components.solax_modbus.const import (
     DEFAULT_READ_EPS,
     DEFAULT_READ_PM,
     DEFAULT_READ_VPP,
+    MAX_PVSTRINGS,
     REG_HOLDING,
     REG_INPUT,
     REGISTER_S16,
@@ -10821,14 +10822,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         allowedtypes=HYBRID,
         blacklist=["PRI"],  # X1-FIT has no DC PV input
-        depends_on=[
-            "pv_power_1",
-            "pv_power_2",
-            "pv_power_3",
-            "pv_power_4",
-            "pv_power_5",
-            "pv_power_6",
-        ],
+        depends_on=[f"pv_power_{index}" for index in range(1, MAX_PVSTRINGS + 1)],
         optional_depends_on=["pv_power_raw_total"],
         icon="mdi:solar-power-variant",
     ),
@@ -12923,7 +12917,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         allowedtypes=MIC,
-        depends_on=[f"pv_power_{index}" for index in range(1, 11)],
+        depends_on=[f"pv_power_{index}" for index in range(1, MAX_PVSTRINGS + 1)],
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
