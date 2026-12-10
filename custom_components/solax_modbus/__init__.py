@@ -327,19 +327,6 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     return True
 
 
-# Example migration function
-async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
-    """Migrate old entry."""
-    _LOGGER.debug("Migrating from version %s", config_entry.version)
-    if config_entry.version == 1:
-        new = {**config_entry.options}
-        # TODO: modify Config Entry data
-        config_entry.version = 2
-        hass.config_entries.async_update_entry(config_entry, data=new)
-    _LOGGER.info("Migration to version %s successful", config_entry.version)
-    return True
-
-
 # Migrate Growatt VPP registers
 
 RENAMED_KEYS: dict[str, dict[str, str]] = {
@@ -369,21 +356,29 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
 
     if config_entry.minor_version < 2:
         _LOGGER.debug("Migrating %s from version %s.%s", config_entry.title, config_entry.version, config_entry.minor_version)
+        hub_name = config_entry.options.get(CONF_NAME)
+        if not hub_name:
+            _LOGGER.error("%s: no hub name in options, cannot migrate entity unique_ids; will retry on next start", config_entry.title)
+            return True  # minor_version stays 1, so the migration is retried
+
         plugin = str(config_entry.options.get(CONF_PLUGIN, ""))
         plugin = plugin.split("plugin_", 1)[-1].removesuffix(".py")  # legacy path style
         renames = RENAMED_KEYS.get(plugin, {})
-        prefix = f"{config_entry.options[CONF_NAME]}_"  # unique_id = f"{hub name}_{key}"
+        prefix = f"{hub_name}_"  # unique_id = f"{hub name}_{key}"
         registry = er.async_get(hass)
-        migrated = skipped = failed = 0
+        migrated = skipped = failed = unmatched = 0
 
         for ent in er.async_entries_for_config_entry(registry, config_entry.entry_id):
             old_key = ent.unique_id.removeprefix(prefix)
             if old_key not in renames:
+                if any(ent.unique_id.endswith(f"_{key}") for key in renames):
+                    _LOGGER.warning("%s: %s has an old key but unique_id %s does not start with %s", hub_name, ent.entity_id, ent.unique_id, prefix)
+                    unmatched += 1
                 continue
 
             update = {"new_unique_id": prefix + renames[old_key]}
             if registry.async_get_entity_id(ent.domain, ent.platform, update["new_unique_id"]):
-                _LOGGER.warning("%s: skipping %s, unique_id %s already exists", prefix, ent.entity_id, update["new_unique_id"])
+                _LOGGER.warning("%s: skipping %s, unique_id %s already exists", hub_name, ent.entity_id, update["new_unique_id"])
                 skipped += 1
                 continue
 
@@ -391,19 +386,19 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
             if new_slug and ent.entity_id.endswith(f"_{old_key}"):
                 new_eid = ent.entity_id.removesuffix(old_key) + new_slug
                 if registry.async_get(new_eid):
-                    _LOGGER.warning("%s: keeping entity_id %s, %s already exists", prefix, ent.entity_id, new_eid)
+                    _LOGGER.warning("%s: keeping entity_id %s, %s already exists", hub_name, ent.entity_id, new_eid)
                 else:
                     update["new_entity_id"] = new_eid
 
             try:
                 registry.async_update_entity(ent.entity_id, **update)
             except ValueError as err:
-                _LOGGER.error("%s: failed to migrate %s with %s: %s", prefix, ent.entity_id, update, err)
+                _LOGGER.error("%s: failed to migrate %s with %s: %s", hub_name, ent.entity_id, update, err)
                 failed += 1
                 continue
             _LOGGER.info(
                 "%s: migrated %s: unique_id %s -> %s%s",
-                prefix,
+                hub_name,
                 ent.entity_id,
                 ent.unique_id,
                 update["new_unique_id"],
@@ -411,13 +406,20 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
             )
             migrated += 1
 
-        if failed:
+        if failed or unmatched:
             # keep minor_version unchanged so the migration is retried on the next start
-            _LOGGER.error("%s: migration incomplete: %d migrated, %d skipped, %d failed", prefix, migrated, skipped, failed)
-            return True
+            _LOGGER.error(
+                "%s: migration incomplete: %d migrated, %d skipped, %d failed, %d with unexpected unique_id",
+                hub_name,
+                migrated,
+                skipped,
+                failed,
+                unmatched,
+            )
+            return True  # still load the integration, the migration is idempotent
 
         hass.config_entries.async_update_entry(config_entry, minor_version=2)
-        _LOGGER.info("%s: migration to version 1.2 successful: %d migrated, %d skipped", prefix, migrated, skipped)
+        _LOGGER.info("%s: migration to version 1.2 successful: %d migrated, %d skipped", hub_name, migrated, skipped)
     return True
 
 
