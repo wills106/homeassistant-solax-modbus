@@ -130,7 +130,7 @@ SPF_SINGLE_MPPT_SERIAL_PREFIXES = ["YRE", "TTJ", "BNJ", "KAM", "067", "113", "50
 async def async_read_serialnr(hub: Any, address: int) -> str | None:
     res = None
     try:
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=5)
+        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=5, skip_recovery_holdoff=True)
         if inverter_data and not inverter_data.isError():
             raw_bytes = bytearray()
             for register in inverter_data.registers[0:5]:

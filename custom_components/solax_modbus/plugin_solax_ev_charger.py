@@ -104,7 +104,7 @@ async def async_read_serialnr(hub: Any, address: int) -> str | None:
     res = None
     try:
         _LOGGER.debug("%s: Attempting to read holding registers at 0x%x, count=7, unit=%s", hub.name, address, hub._modbus_addr)
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7)
+        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7, skip_recovery_holdoff=True)
         if not inverter_data.isError():
             _LOGGER.debug("%s: Successfully read registers: %s", hub.name, inverter_data.registers[0:7])
             raw = convert_from_registers(inverter_data.registers[0:7], DataType.STRING, "big")  # type: ignore[attr-defined]  # Dynamic enum aliasing

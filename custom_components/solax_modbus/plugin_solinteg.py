@@ -101,10 +101,10 @@ _simple_switch = {0: "off", 1: "on"}
 # ====================== find inverter type and details ===========================================
 
 
-async def _read_serialnr(hub: Any, address: int = 10000, count: int = 8, swapbytes: bool = False) -> str | None:
+async def async_read_serialnr(hub: Any, address: int = 10000, count: int = 8, swapbytes: bool = False) -> str | None:
     res = None
     try:
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=count)
+        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=count, skip_recovery_holdoff=True)
         if inverter_data is not None and not inverter_data.isError():
             raw = convert_from_registers(inverter_data.registers[0:count], DataType.STRING, "big")  # type: ignore[attr-defined]  # DataType enum dynamic
             res = raw.decode("ascii", errors="ignore") if isinstance(raw, (bytes, bytearray)) else str(raw)
@@ -121,7 +121,7 @@ async def _read_serialnr(hub: Any, address: int = 10000, count: int = 8, swapbyt
     return res
 
 
-async def _read_model(hub: Any, address: int = 10008) -> int | None:
+async def async_read_model(hub: Any, address: int = 10008) -> int | None:
     res = None
     try:
         inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=1)
@@ -2072,11 +2072,11 @@ class solinteg_plugin(plugin_base):
 
     async def async_determineInverterType(self, hub: Any, configdict: dict[str, Any]) -> int:
         _LOGGER.info("%s: trying to determine inverter type", hub.name)
-        seriesnumber = await _read_serialnr(hub)
+        seriesnumber = await async_read_serialnr(hub)
         if not seriesnumber:
             _LOGGER.error("%s: cannot find serial number, even not for other Inverter", hub.name)
 
-        model = await _read_model(hub)
+        model = await async_read_model(hub)
         if model is None or model == 0:
             _LOGGER.error("%s: could not read inverter model", hub.name)
             return 0
