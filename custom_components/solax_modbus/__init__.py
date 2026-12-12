@@ -365,7 +365,7 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
                 _LOGGER.warning("%s: skipping %s, unique_id %s already exists", hub_name, ent.entity_id, update["new_unique_id"])
                 skipped += 1
                 continue
-                
+
             new_slug = plugin.MIGRATION_ENTITY_IDS.get(old_key)
             if new_slug and ent.entity_id.endswith(f"_{old_key}"):
                 new_eid = ent.entity_id.removesuffix(old_key) + new_slug
