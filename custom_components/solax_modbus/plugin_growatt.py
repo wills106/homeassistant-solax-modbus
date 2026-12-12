@@ -643,9 +643,9 @@ def value_function_inverter_module(initval: int, descr: Any, datadict: dict[str,
     return ("".join(f"{letter}{digit}" for letter, digit in zip("ABDTPUMS", hexStr, strict=False))).upper()
 
 
-def value_function_pv_power_1_vpp(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
-    voltage = datadict.get("pv_voltage_1_vpp")
-    current = datadict.get("pv_current_1_vpp")
+def value_function_pv_power_1(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
+    voltage = datadict.get("pv_voltage_1")
+    current = datadict.get("pv_current_1")
     if voltage is None or current is None:
         return None
     try:
@@ -654,9 +654,9 @@ def value_function_pv_power_1_vpp(initval: int, descr: Any, datadict: dict[str, 
         return None
 
 
-def value_function_pv_power_2_vpp(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
-    voltage = datadict.get("pv_voltage_2_vpp")
-    current = datadict.get("pv_current_2_vpp")
+def value_function_pv_power_2(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
+    voltage = datadict.get("pv_voltage_2")
+    current = datadict.get("pv_current_2")
     if voltage is None or current is None:
         return None
     try:
@@ -665,9 +665,9 @@ def value_function_pv_power_2_vpp(initval: int, descr: Any, datadict: dict[str, 
         return None
 
 
-def value_function_pv_power_3_vpp(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
-    voltage = datadict.get("pv_voltage_3_vpp")
-    current = datadict.get("pv_current_3_vpp")
+def value_function_pv_power_3(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
+    voltage = datadict.get("pv_voltage_3")
+    current = datadict.get("pv_current_3")
     if voltage is None or current is None:
         return None
     try:
@@ -880,8 +880,8 @@ BUTTON_TYPES = [
     ),
     GrowattModbusButtonEntityDescription(
         # write-only: 1 = send wake-up command to the battery
-        name="Battery Wake-up VPP",
-        key="battery_wakeup_vpp",
+        name="Battery Wake-up",
+        key="battery_wakeup",
         register=30495,
         command=1,
         device_group="vpp",
@@ -891,8 +891,8 @@ BUTTON_TYPES = [
     ),
     GrowattModbusButtonEntityDescription(
         # writes system time (Table 3-6) to 30104-30109
-        name="Sync RTC VPP",
-        key="sync_rtc_vpp",
+        name="Sync RTC",
+        key="sync_rtc",
         register=30104,
         device_group="vpp",
         allowedtypes=VPP,
@@ -916,8 +916,8 @@ NUMBER_TYPES = [
     #
     ###
     GrowattModbusNumberEntityDescription(
-        name="Active Power Limit VPP",
-        key="active_power_limit_vpp",
+        name="Active Power Limit",
+        key="active_power_limit",
         register=30151,
         fmt="i",
         native_min_value=0,
@@ -929,8 +929,8 @@ NUMBER_TYPES = [
     ),
     GrowattModbusNumberEntityDescription(
         # not persistent - lowest of 30151 and 30154 is taken
-        name="Active Power Limit 2 VPP",
-        key="active_power_limit_2_vpp",
+        name="Active Power Limit 2",
+        key="active_power_limit_2",
         register=30154,
         fmt="i",
         native_min_value=0,
@@ -941,8 +941,8 @@ NUMBER_TYPES = [
         allowedtypes=VPP,
     ),
     GrowattModbusNumberEntityDescription(
-        name="Reactive Power Limit VPP",
-        key="reactive_power_limit_vpp",
+        name="Reactive Power Limit",
+        key="reactive_power_limit",
         register=30160,
         register_data_type=REGISTER_S16,
         fmt="i",
@@ -957,8 +957,8 @@ NUMBER_TYPES = [
         icon="mdi:sine-wave",
     ),
     GrowattModbusNumberEntityDescription(
-        name="Export Limit Rate VPP",
-        key="export_limit_rate_vpp",
+        name="Export Limit Rate",
+        key="export_limit_rate",
         register=30201,
         fmt="i",
         native_min_value=-100,
@@ -972,8 +972,8 @@ NUMBER_TYPES = [
         icon="mdi:transmission-tower-export",
     ),
     GrowattModbusNumberEntityDescription(
-        name="Export Limit Failure Rate VPP",
-        key="export_limit_failure_rate_vpp",
+        name="Export Limit Failure Rate",
+        key="export_limit_failure_rate",
         register=30202,
         register_data_type=REGISTER_U16,
         fmt="i",
@@ -1029,8 +1029,8 @@ NUMBER_TYPES = [
         icon="mdi:battery-charging-high",
     ),
     GrowattModbusNumberEntityDescription(
-        name="Peak Shaving Reserved SoC VPP",
-        key="peak_shaving_reserved_soc_vpp",
+        name="Peak Shaving Reserved SoC",
+        key="peak_shaving_reserved_soc",
         register=30304,
         register_data_type=REGISTER_U16,
         fmt="i",
@@ -1046,8 +1046,8 @@ NUMBER_TYPES = [
         icon="mdi:battery-lock",
     ),
     GrowattModbusNumberEntityDescription(
-        name="Battery Charge Max SoC VPP",
-        key="battery_charge_max_soc_vpp",
+        name="Battery Charge Max SoC",
+        key="battery_charge_max_soc",
         register=30404,
         register_data_type=REGISTER_U16,
         fmt="i",
@@ -1063,8 +1063,8 @@ NUMBER_TYPES = [
         icon="mdi:battery-arrow-up",
     ),
     GrowattModbusNumberEntityDescription(
-        name="Battery Charge Min SoC VPP",
-        key="battery_charge_min_soc_vpp",
+        name="Battery Charge Min SoC",
+        key="battery_charge_min_soc",
         register=30405,
         register_data_type=REGISTER_U16,
         fmt="i",
@@ -1080,8 +1080,8 @@ NUMBER_TYPES = [
         icon="mdi:battery-arrow-down",
     ),
     GrowattModbusNumberEntityDescription(
-        name="Battery Load First Min SoC VPP",
-        key="battery_load_first_min_soc_vpp",
+        name="Battery Load First Min SoC",
+        key="battery_load_first_min_soc",
         register=30406,
         register_data_type=REGISTER_U16,
         fmt="i",
@@ -1127,8 +1127,8 @@ NUMBER_TYPES = [
         icon="mdi:battery-sync",
     ),
     GrowattModbusNumberEntityDescription(
-        name="Time 1 Power VPP",
-        key="time_1_power_vpp",
+        name="Time 1 Power",
+        key="time_1_power",
         register=30414,
         fmt="i",
         native_min_value=-100,
@@ -1142,8 +1142,8 @@ NUMBER_TYPES = [
         icon="mdi:battery-sync",
     ),
     GrowattModbusNumberEntityDescription(
-        name="Time 2 Power VPP",
-        key="time_2_power_vpp",
+        name="Time 2 Power",
+        key="time_2_power",
         register=30417,
         fmt="i",
         native_min_value=-100,
@@ -1157,8 +1157,8 @@ NUMBER_TYPES = [
         icon="mdi:battery-sync",
     ),
     GrowattModbusNumberEntityDescription(
-        name="Battery Charge Min SoC Offgrid VPP",
-        key="battery_charge_min_soc_offgrid_vpp",
+        name="Battery Charge Min SoC Offgrid",
+        key="battery_charge_min_soc_offgrid",
         register=30475,
         register_data_type=REGISTER_U16,
         fmt="i",
@@ -1500,8 +1500,8 @@ SELECT_TYPES = [
         icon="mdi:dip-switch",
     ),
     GrowattModbusSelectEntityDescription(
-        name="Export Limit VPP",
-        key="export_limit_vpp",
+        name="Export Limit",
+        key="export_limit",
         register=30200,
         option_dict={
             0: "Disabled",
@@ -1516,8 +1516,8 @@ SELECT_TYPES = [
         icon="mdi:transmission-tower-export",
     ),
     GrowattModbusSelectEntityDescription(
-        name="Peak Shaving VPP",
-        key="peak_shaving_vpp",
+        name="Peak Shaving",
+        key="peak_shaving",
         register=30305,
         option_dict={
             0: "Disabled",
@@ -1530,8 +1530,8 @@ SELECT_TYPES = [
         icon="mdi:chart-bell-curve-cumulative",
     ),
     GrowattModbusSelectEntityDescription(
-        name="Time 1 Mode VPP",
-        key="time_1_mode_vpp",
+        name="Time 1 Mode",
+        key="time_1_mode",
         register=30380,
         register_data_type=REGISTER_U16,
         option_dict={
@@ -1551,8 +1551,8 @@ SELECT_TYPES = [
         icon="mdi:run",
     ),
     GrowattModbusSelectEntityDescription(
-        name="Time 2 Mode VPP",
-        key="time_2_mode_vpp",
+        name="Time 2 Mode",
+        key="time_2_mode",
         register=30381,
         register_data_type=REGISTER_U16,
         option_dict={
@@ -1587,7 +1587,7 @@ SELECT_TYPES = [
     ),
     GrowattModbusSelectEntityDescription(
         name="VPP Allow AC charging",
-        key="allow_ac_charging_vpp",
+        key="allow_ac_charging",
         register=30410,
         register_data_type=REGISTER_U16,
         option_dict={
@@ -1600,8 +1600,8 @@ SELECT_TYPES = [
         icon="mdi:dip-switch",
     ),
     GrowattModbusSelectEntityDescription(
-        name="Time Periods Active VPP",
-        key="time_periods_active_vpp",
+        name="Time Periods Active",
+        key="time_periods_active",
         register=30411,
         register_data_type=REGISTER_U16,
         option_dict={i: str(i) for i in range(0, 21)},
@@ -1613,7 +1613,7 @@ SELECT_TYPES = [
     ),
     GrowattModbusSelectEntityDescription(
         name="VPP Default Mode",
-        key="vpp_default_mode_vpp",
+        key="vpp_default_mode",
         register=30476,
         option_dict={0: "Load First", 1: "Battery First", 2: "Grid First"},
         device_group="vpp",
@@ -2309,15 +2309,15 @@ SELECT_TYPES = [
 
 SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     GrowattModbusSensorEntityDescription(
-        name="PV Power 1 VPP",
-        key="pv_power_1_vpp",
+        name="PV Power 1",
+        key="pv_power_1",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        value_function=value_function_pv_power_1_vpp,
+        value_function=value_function_pv_power_1,
         depends_on=[
-            "pv_current_1_vpp",
-            "pv_voltage_1_vpp",
+            "pv_current_1",
+            "pv_voltage_1",
         ],
         scan_group=SCAN_GROUP_FAST,
         device_group="vpp",
@@ -2325,15 +2325,15 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:solar-power-variant",
     ),
     GrowattModbusSensorEntityDescription(
-        name="PV Power 2 VPP",
-        key="pv_power_2_vpp",
+        name="PV Power 2",
+        key="pv_power_2",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        value_function=value_function_pv_power_2_vpp,
+        value_function=value_function_pv_power_2,
         depends_on=[
-            "pv_current_2_vpp",
-            "pv_voltage_2_vpp",
+            "pv_current_2",
+            "pv_voltage_2",
         ],
         scan_group=SCAN_GROUP_FAST,
         device_group="vpp",
@@ -2341,15 +2341,15 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:solar-power-variant",
     ),
     GrowattModbusSensorEntityDescription(
-        name="PV Power 3 VPP",
-        key="pv_power_3_vpp",
+        name="PV Power 3",
+        key="pv_power_3",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        value_function=value_function_pv_power_3_vpp,
+        value_function=value_function_pv_power_3,
         depends_on=[
-            "pv_current_3_vpp",
-            "pv_voltage_3_vpp",
+            "pv_current_3",
+            "pv_voltage_3",
         ],
         scan_group=SCAN_GROUP_FAST,
         device_group="vpp",
@@ -2357,8 +2357,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:solar-power-variant",
     ),
     GrowattModbusSensorEntityDescription(
-        name="VPP Protocol Version VPP",
-        key="vpp_protocol_version_vpp",
+        name="VPP Protocol Version",
+        key="vpp_protocol_version",
         register=30099,
         scale=1,
         register_data_type=REGISTER_U16,
@@ -2379,21 +2379,21 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="active_power_limit_vpp",
+        key="active_power_limit",
         register=30151,
         device_group="vpp",
         allowedtypes=VPP,
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="active_power_limit_2_vpp",
+        key="active_power_limit_2",
         register=30154,
         device_group="vpp",
         allowedtypes=VPP,
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="reactive_power_limit_vpp",
+        key="reactive_power_limit",
         register=30160,
         register_data_type=REGISTER_S16,
         scale=1,
@@ -2402,7 +2402,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="export_limit_vpp",
+        key="export_limit",
         register=30200,
         register_data_type=REGISTER_U16,
         scale={
@@ -2418,7 +2418,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="export_limit_rate_vpp",
+        key="export_limit_rate",
         register=30201,
         register_data_type=REGISTER_S16,
         native_unit_of_measurement=PERCENTAGE,
@@ -2428,7 +2428,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="export_limit_failure_rate_vpp",
+        key="export_limit_failure_rate",
         register=30202,
         register_data_type=REGISTER_U16,
         native_unit_of_measurement=PERCENTAGE,
@@ -2459,7 +2459,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="peak_shaving_reserved_soc_vpp",
+        key="peak_shaving_reserved_soc",
         register=30304,
         register_data_type=REGISTER_U16,
         native_unit_of_measurement=PERCENTAGE,
@@ -2471,7 +2471,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="peak_shaving_vpp",
+        key="peak_shaving",
         register=30305,
         register_data_type=REGISTER_U16,
         scale={
@@ -2485,7 +2485,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="battery_charge_max_soc_vpp",
+        key="battery_charge_max_soc",
         register=30404,
         register_data_type=REGISTER_U16,
         native_unit_of_measurement=PERCENTAGE,
@@ -2497,7 +2497,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="battery_charge_min_soc_vpp",
+        key="battery_charge_min_soc",
         register=30405,
         register_data_type=REGISTER_U16,
         native_unit_of_measurement=PERCENTAGE,
@@ -2509,7 +2509,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="battery_load_first_min_soc_vpp",
+        key="battery_load_first_min_soc",
         register=30406,
         register_data_type=REGISTER_U16,
         native_unit_of_measurement=PERCENTAGE,
@@ -2549,7 +2549,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="allow_ac_charging_vpp",
+        key="allow_ac_charging",
         register=30410,
         register_data_type=REGISTER_U8L,
         scale={
@@ -2561,7 +2561,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="time_periods_active_vpp",
+        key="time_periods_active",
         register=30411,
         register_data_type=REGISTER_U8L,
         scale=1,
@@ -2570,7 +2570,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="time_1_begin_time_vpp",
+        key="time_1_begin_time",
         register=30412,
         scale=value_function_minutes_to_time,
         device_group="vpp",
@@ -2578,7 +2578,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="time_1_end_time_vpp",
+        key="time_1_end_time",
         register=30413,
         scale=value_function_minutes_to_time,
         device_group="vpp",
@@ -2586,7 +2586,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="time_1_power_vpp",
+        key="time_1_power",
         register=30414,
         register_data_type=REGISTER_S16,
         device_group="vpp",
@@ -2595,7 +2595,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="time_1_mode_vpp",
+        key="time_1_mode",
         register=30380,
         register_data_type=REGISTER_U16,
         scale={
@@ -2613,7 +2613,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="time_2_mode_vpp",
+        key="time_2_mode",
         register=30381,
         register_data_type=REGISTER_U16,
         scale={
@@ -2631,7 +2631,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="time_2_begin_time_vpp",
+        key="time_2_begin_time",
         register=30415,
         scale=value_function_minutes_to_time,
         device_group="vpp",
@@ -2639,7 +2639,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="time_2_end_time_vpp",
+        key="time_2_end_time",
         register=30416,
         scale=value_function_minutes_to_time,
         device_group="vpp",
@@ -2647,7 +2647,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="time_2_power_vpp",
+        key="time_2_power",
         register=30417,
         register_data_type=REGISTER_S16,
         device_group="vpp",
@@ -2657,7 +2657,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="VPP Power (read)",
-        key="vpp_power_read_vpp",
+        key="vpp_power_read",
         register=30474,
         register_type=REG_HOLDING,
         register_data_type=REGISTER_S16,
@@ -2668,7 +2668,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:battery-sync",
     ),
     GrowattModbusSensorEntityDescription(
-        key="battery_charge_min_soc_offgrid_vpp",
+        key="battery_charge_min_soc_offgrid",
         register=30475,
         register_data_type=REGISTER_U16,
         native_unit_of_measurement=PERCENTAGE,
@@ -2680,7 +2680,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="vpp_default_mode_vpp",
+        key="vpp_default_mode",
         register=30476,
         register_type=REG_HOLDING,
         register_data_type=REGISTER_U16,
@@ -10247,8 +10247,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     #    VPP 2.05 31xxx input registers
     # ===================================
     GrowattModbusSensorEntityDescription(
-        name="Inverter Status VPP",
-        key="inverter_operating_status_vpp",
+        name="Inverter Status",
+        key="inverter_operating_status",
         register=31000,
         scale={
             0: "Standby",
@@ -10268,8 +10268,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:run",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Battery Status VPP",
-        key="battery_operating_status_VPP",
+        name="Battery Status",
+        key="battery_operating_status",
         register=31001,
         scale={
             0: "Standby",
@@ -10285,8 +10285,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:run",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Work Mode - Priority VPP",
-        key="work_mode_priority_vpp",
+        name="Work Mode - Priority",
+        key="work_mode_priority",
         register=31002,
         scale={
             0: "Load First",
@@ -10304,8 +10304,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:run",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Fault Master Code VPP",
-        key="fault_master_code_vpp",
+        name="Fault Master Code",
+        key="fault_master_code",
         register=31005,
         register_type=REG_INPUT,
         register_data_type=REGISTER_U16,
@@ -10316,8 +10316,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:alert-circle-outline",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Fault Sub Code VPP",
-        key="fault_sub_code_vpp",
+        name="Fault Sub Code",
+        key="fault_sub_code",
         register=31006,
         register_type=REG_INPUT,
         register_data_type=REGISTER_U16,
@@ -10328,8 +10328,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:alert-circle-outline",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Protection Master Code VPP",
-        key="protection_master_code_vpp",
+        name="Protection Master Code",
+        key="protection_master_code",
         register=31007,
         register_type=REG_INPUT,
         register_data_type=REGISTER_U16,
@@ -10340,8 +10340,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:shield-alert-outline",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Protection Sub Code VPP",
-        key="protection_sub_code_vpp",
+        name="Protection Sub Code",
+        key="protection_sub_code",
         register=31008,
         register_type=REG_INPUT,
         register_data_type=REGISTER_U16,
@@ -10352,8 +10352,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:shield-alert-outline",
     ),
     GrowattModbusSensorEntityDescription(
-        name="PV Voltage 1 VPP",
-        key="pv_voltage_1_vpp",
+        name="PV Voltage 1",
+        key="pv_voltage_1",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         register=31010,
@@ -10365,8 +10365,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="PV Current 1 VPP",
-        key="pv_current_1_vpp",
+        name="PV Current 1",
+        key="pv_current_1",
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
         register=31011,
@@ -10379,8 +10379,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:current-dc",
     ),
     GrowattModbusSensorEntityDescription(
-        name="PV Voltage 2 VPP",
-        key="pv_voltage_2_vpp",
+        name="PV Voltage 2",
+        key="pv_voltage_2",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         register=31012,
@@ -10392,8 +10392,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="PV Current 2 VPP",
-        key="pv_current_2_vpp",
+        name="PV Current 2",
+        key="pv_current_2",
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
         register=31013,
@@ -10406,8 +10406,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:current-dc",
     ),
     GrowattModbusSensorEntityDescription(
-        name="PV Voltage 3 VPP",
-        key="pv_voltage_3_vpp",
+        name="PV Voltage 3",
+        key="pv_voltage_3",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         register=31014,
@@ -10419,8 +10419,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=MPPT3 | VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="PV Current 3 VPP",
-        key="pv_current_3_vpp",
+        name="PV Current 3",
+        key="pv_current_3",
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
         register=31015,
@@ -10433,8 +10433,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:current-dc",
     ),
     GrowattModbusSensorEntityDescription(
-        name="PV Power Total VPP",
-        key="pv_power_total_vpp",
+        name="PV Power Total",
+        key="pv_power_total",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10449,8 +10449,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:solar-power-variant",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Total Solar Energy VPP",
-        key="total_solar_energy_vpp",
+        name="Total Solar Energy",
+        key="total_solar_energy",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -10464,8 +10464,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:solar-power",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Active Power Inverter VPP",
-        key="active_power_inverter_vpp",
+        name="Active Power Inverter",
+        key="active_power_inverter",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10479,8 +10479,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Grid Frequency VPP",
-        key="grid_frequency_vpp",
+        name="Grid Frequency",
+        key="grid_frequency",
         native_unit_of_measurement=UnitOfFrequency.HERTZ,
         device_class=SensorDeviceClass.FREQUENCY,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10496,8 +10496,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     # 31106: Grid voltage / Line A-B voltage (UINT16, 0.1 V)
     # In output mode L/N this is the grid voltage, otherwise the line-to-line voltage A-B.
     GrowattModbusSensorEntityDescription(
-        name="Grid Voltage AB VPP",
-        key="grid_voltage_ab_vpp",
+        name="Grid Voltage AB",
+        key="grid_voltage_ab",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10512,8 +10512,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     # 31107: BC line voltage (UINT16, 0.1 V)
     GrowattModbusSensorEntityDescription(
-        name="Grid Voltage BC VPP",
-        key="grid_voltage_bc_vpp",
+        name="Grid Voltage BC",
+        key="grid_voltage_bc",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10528,8 +10528,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     # 31108: CA line voltage (UINT16, 0.1 V)
     GrowattModbusSensorEntityDescription(
-        name="Grid Voltage CA VPP",
-        key="grid_voltage_ca_vpp",
+        name="Grid Voltage CA",
+        key="grid_voltage_ca",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10544,8 +10544,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     # 31109: Grid current / phase A current (INT16, 0.1 A)
     GrowattModbusSensorEntityDescription(
-        name="Grid Current A VPP",
-        key="grid_current_a_vpp",
+        name="Grid Current A",
+        key="grid_current_a",
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10560,8 +10560,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     # 31110: Grid phase B current (INT16, 0.1 A)
     GrowattModbusSensorEntityDescription(
-        name="Grid Current B VPP",
-        key="grid_current_b_vpp",
+        name="Grid Current B",
+        key="grid_current_b",
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10576,8 +10576,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     # 31111: Grid phase C current (INT16, 0.1 A)
     GrowattModbusSensorEntityDescription(
-        name="Grid Current C VPP",
-        key="grid_current_c_vpp",
+        name="Grid Current C",
+        key="grid_current_c",
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10591,8 +10591,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Grid Meter Power VPP",
-        key="grid_meter_power_vpp",
+        name="Grid Meter Power",
+        key="grid_meter_power",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10607,8 +10607,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:transmission-tower",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Inverter Temperature VPP",
-        key="inverter_temperature_vpp",
+        name="Inverter Temperature",
+        key="inverter_temperature",
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10623,8 +10623,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Today's Energy To Load VPP",
-        key="todays_energy_to_load_vpp",
+        name="Today's Energy To Load",
+        key="todays_energy_to_load",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -10638,8 +10638,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Total Energy To Load VPP",
-        key="total_energy_to_load_vpp",
+        name="Total Energy To Load",
+        key="total_energy_to_load",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -10653,8 +10653,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Today's Energy To Grid VPP",
-        key="todays_energy_to_grid_vpp",
+        name="Today's Energy To Grid",
+        key="todays_energy_to_grid",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -10668,8 +10668,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Total Energy To Grid VPP",
-        key="total_energy_to_grid_vpp",
+        name="Total Energy To Grid",
+        key="total_energy_to_grid",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -10683,8 +10683,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Battery Combined Power VPP",
-        key="battery_combined_power_vpp",
+        name="Battery Combined Power",
+        key="battery_combined_power",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10698,8 +10698,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:battery",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Today's Battery BMS1 Charge VPP",
-        key="todays_battery_bms1_charge_vpp",
+        name="Today's Battery BMS1 Charge",
+        key="todays_battery_bms1_charge",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -10713,8 +10713,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Total Battery BMS1 Charge VPP",
-        key="total_battery_bms1_charge_vpp",
+        name="Total Battery BMS1 Charge",
+        key="total_battery_bms1_charge",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -10728,8 +10728,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Today's Battery BMS1 Discharge VPP",
-        key="todays_battery_bms1_discharge_vpp",
+        name="Today's Battery BMS1 Discharge",
+        key="todays_battery_bms1_discharge",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -10743,8 +10743,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Total Battery BMS1 Discharge VPP",
-        key="total_battery_bms1_discharge_vpp",
+        name="Total Battery BMS1 Discharge",
+        key="total_battery_bms1_discharge",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -10758,8 +10758,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Battery Max Charge Power BMS1 VPP",
-        key="battery_max_charge_power_bms1_vpp",
+        name="Battery Max Charge Power BMS1",
+        key="battery_max_charge_power_bms1",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10774,8 +10774,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Battery Max Discharge Power BMS1 VPP",
-        key="battery_max_discharge_power_bms1_vpp",
+        name="Battery Max Discharge Power BMS1",
+        key="battery_max_discharge_power_bms1",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10791,8 +10791,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Battery Voltage BMS1 VPP",
-        key="battery_voltage_bms1_vpp",
+        name="Battery Voltage BMS1",
+        key="battery_voltage_bms1",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10806,8 +10806,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Battery Current BMS1 VPP",
-        key="battery_current_bms1_vpp",
+        name="Battery Current BMS1",
+        key="battery_current_bms1",
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10822,8 +10822,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:current-dc",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Battery SOC BMS1 VPP",
-        key="battery_soc_bms1_vpp",
+        name="Battery SOC BMS1",
+        key="battery_soc_bms1",
         native_unit_of_measurement=PERCENTAGE,
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10835,8 +10835,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
     ),
     GrowattModbusSensorEntityDescription(
-        name="Battery SOH BMS1 VPP",
-        key="battery_soh_bms1_vpp",
+        name="Battery SOH BMS1",
+        key="battery_soh_bms1",
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         register=31218,
@@ -11379,8 +11379,8 @@ TIME_TYPES = [
         icon="mdi:battery-clock",
     ),
     GrowattModbusTimeEntityDescription(
-        name="Time 1 Begin Time VPP",
-        key="time_1_begin_time_vpp",
+        name="Time 1 Begin Time",
+        key="time_1_begin_time",
         register=30412,
         option_dict=TIME_OPTIONS_MINUTES_AFTER_MIDNIGHT,
         write_method=WRITE_SINGLE_MODBUS,
@@ -11390,8 +11390,8 @@ TIME_TYPES = [
         icon="mdi:clock-start",
     ),
     GrowattModbusTimeEntityDescription(
-        name="Time 1 End Time VPP",
-        key="time_1_end_time_vpp",
+        name="Time 1 End Time",
+        key="time_1_end_time",
         register=30413,
         option_dict=TIME_OPTIONS_MINUTES_AFTER_MIDNIGHT,
         write_method=WRITE_SINGLE_MODBUS,
@@ -11401,8 +11401,8 @@ TIME_TYPES = [
         icon="mdi:clock-start",
     ),
     GrowattModbusTimeEntityDescription(
-        name="Time 2 Begin Time VPP",
-        key="time_2_begin_time_vpp",
+        name="Time 2 Begin Time",
+        key="time_2_begin_time",
         register=30415,
         option_dict=TIME_OPTIONS_MINUTES_AFTER_MIDNIGHT,
         write_method=WRITE_SINGLE_MODBUS,
@@ -11412,8 +11412,8 @@ TIME_TYPES = [
         icon="mdi:clock-start",
     ),
     GrowattModbusTimeEntityDescription(
-        name="Time 2 End Time VPP",
-        key="time_2_end_time_vpp",
+        name="Time 2 End Time",
+        key="time_2_end_time",
         register=30416,
         option_dict=TIME_OPTIONS_MINUTES_AFTER_MIDNIGHT,
         write_method=WRITE_SINGLE_MODBUS,
