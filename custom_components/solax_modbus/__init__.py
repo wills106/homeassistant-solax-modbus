@@ -327,27 +327,6 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     return True
 
 
-# Migrate Growatt VPP registers
-
-RENAMED_KEYS: dict[str, dict[str, str]] = {
-    "growatt": {
-        "vpp_status": "vpp_status_vpp",
-        "vpp_ac_charge_max_power": "ac_charge_max_power_vpp",
-        "vpp_ac_charge_max_power_2": "ac_charge_max_power_2_vpp",
-        "vpp_remote_control": "vpp_remote_control_vpp",
-        "vpp_time": "vpp_time_vpp",
-        "vpp_power": "vpp_power_vpp",
-        "vpp_allow_ac_charging": "allow_ac_charging_vpp",
-        "battery_operating_status_VPP": "battery_operating_status_vpp",
-    },
-}
-
-RENAMED_ENTITY_IDS: dict[str, str] = {
-    "vpp_ac_charge_max_power": "ac_charge_max_power_vpp",
-    "vpp_ac_charge_max_power_2": "ac_charge_max_power_2_vpp",
-    "vpp_allow_ac_charging": "allow_ac_charging_vpp",
-}
-
 async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     """Migrate old entry."""
     if config_entry.version > 1:
@@ -361,9 +340,14 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
             _LOGGER.error("%s: no hub name in options, cannot migrate entity unique_ids; will retry on next start", config_entry.title)
             return True  # minor_version stays 1, so the migration is retried
 
-        plugin = str(config_entry.options.get(CONF_PLUGIN, ""))
-        plugin = plugin.split("plugin_", 1)[-1].removesuffix(".py")  # legacy path style
-        renames = RENAMED_KEYS.get(plugin, {})
+        plugin_name = str(config_entry.options.get(CONF_PLUGIN, ""))
+        plugin_name = plugin_name.split("plugin_", 1)[-1].removesuffix(".py")  # legacy path style, see async_setup_entry
+        try:
+            plugin = (await hass.async_add_executor_job(_load_plugin, plugin_name)).plugin_instance
+        except ImportError as err:
+            _LOGGER.error("%s: cannot load plugin %s for migration: %s; will retry on next start", hub_name, plugin_name, err)
+            return True  # minor_version stays 1, so the migration is retried
+        renames = plugin.MIGRATION_KEYS
         prefix = f"{hub_name}_"  # unique_id = f"{hub name}_{key}"
         registry = er.async_get(hass)
         migrated = skipped = failed = unmatched = 0
@@ -381,8 +365,8 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
                 _LOGGER.warning("%s: skipping %s, unique_id %s already exists", hub_name, ent.entity_id, update["new_unique_id"])
                 skipped += 1
                 continue
-
-            new_slug = RENAMED_ENTITY_IDS.get(old_key)
+                
+            new_slug = plugin.MIGRATION_ENTITY_IDS.get(old_key)
             if new_slug and ent.entity_id.endswith(f"_{old_key}"):
                 new_eid = ent.entity_id.removesuffix(old_key) + new_slug
                 if registry.async_get(new_eid):
