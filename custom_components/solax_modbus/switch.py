@@ -19,6 +19,7 @@ from .const import (
     WRITE_DATA_LOCAL,
     WRITE_MULTISINGLE_MODBUS,
     BaseModbusSwitchEntityDescription,
+    make_unique_id,
     matches_active_when,
     matches_modbus_protocol,
 )
@@ -133,7 +134,7 @@ class SolaXModbusSwitch(SwitchEntity, RestoreEntity):
         self._hub = hub
         self._modbus_addr = modbus_addr
         self._attr_device_info = device_info
-        # self.entity_id = f"switch.{platform_name}_{switch_info.key}"
+        self._attr_unique_id = make_unique_id(platform_name, switch_info)
         self._name = switch_info.name
         self._key = switch_info.key
         self._register = switch_info.register
@@ -279,7 +280,3 @@ class SolaXModbusSwitch(SwitchEntity, RestoreEntity):
     def name(self) -> str:
         """Return the entity name (description name only — the device name provides context)."""
         return str(self._name or self._key)
-
-    @property
-    def unique_id(self) -> str | None:
-        return f"{self._platform_name}_{self._key}"

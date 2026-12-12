@@ -23,6 +23,7 @@ from .const import (
     WRITE_MULTISINGLE_MODBUS,
     WRITE_SINGLE_MODBUS,
     BaseModbusNumberEntityDescription,
+    make_unique_id,
     matches_active_when,
     matches_modbus_protocol,
 )
@@ -140,7 +141,7 @@ class SolaXModbusNumber(NumberEntity):
         self._hub = hub
         self._modbus_addr = modbus_addr
         self._attr_device_info = device_info
-        # self.entity_id = "number." + platform_name + "_" + number_info.key
+        self._attr_unique_id = make_unique_id(platform_name, number_info)
         self._name = number_info.name
         self._key = number_info.key
         self._register = number_info.register
@@ -220,11 +221,6 @@ class SolaXModbusNumber(NumberEntity):
     def name(self) -> str:
         """Return the entity name (description name only — the device name provides context)."""
         return str(self._name or self._key)
-
-    @property
-    def unique_id(self) -> str | None:
-        identity_key = self.entity_description.unique_id_key or self._key
-        return f"{self._platform_name}_{identity_key}"
 
     @property
     def native_max_value(self) -> float:
