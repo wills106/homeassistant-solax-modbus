@@ -2595,7 +2595,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="time_1_mode",
+        key="time_1_mode_vpp",
         register=30380,
         register_data_type=REGISTER_U16,
         scale={
@@ -2613,7 +2613,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         internal=True,
     ),
     GrowattModbusSensorEntityDescription(
-        key="time_2_mode",
+        key="time_2_mode_vpp",
         register=30381,
         register_data_type=REGISTER_U16,
         scale={
