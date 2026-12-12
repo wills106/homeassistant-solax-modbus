@@ -13205,6 +13205,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         device_class=SensorDeviceClass.POWER,
         value_function=value_function_fetch_local_data,
         allowedtypes=AC | HYBRID,
+        depends_on=[],
+        allow_none=True,
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(

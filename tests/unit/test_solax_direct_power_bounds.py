@@ -16,6 +16,7 @@ def make_hub(seriesnumber: str, parallel_setting: str = "Free", inverter_power_k
     hub = SimpleNamespace(
         data={"parallel_setting": parallel_setting},
         inverterPowerKw=inverter_power_kw,
+        powerlimit=int(inverter_power_kw * 1000),
         seriesnumber=seriesnumber,
         numberEntities={},
         sensorEntities={},

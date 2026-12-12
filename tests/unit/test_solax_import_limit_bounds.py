@@ -16,6 +16,7 @@ def make_hub(parallel_setting: str, config_max_export: float | None) -> Any:
     hub = SimpleNamespace(
         data={"parallel_setting": parallel_setting},
         inverterPowerKw=24,
+        powerlimit=int(24 * 1000),
         seriesnumber="H34A12",
         numberEntities={},
         sensorEntities={},
