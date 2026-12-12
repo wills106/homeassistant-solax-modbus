@@ -184,6 +184,8 @@ class plugin_base:
     auto_default_scangroup: str = SCAN_GROUP_FAST  # only used when default_xxx_scangroup is set to SCAN_GROUP_AUTO
     auto_slow_scangroup: str = SCAN_GROUP_MEDIUM  # only usedwhen default_xxx_scangroup is set to SCAN_GROUP_AUTO
     autorepeat_local_outputs: list[str] = field(default_factory=list)  # any local outputs which autorepeat functions modify
+    MIGRATION_KEYS: dict[str, str] = field(default_factory=dict)  # renamed entity keys: old key -> new key (entity registry unique_id migration)
+    MIGRATION_ENTITY_IDS: dict[str, str] = field(default_factory=dict)  # old key -> new entity_id suffix, only where the entity name changed too
 
     def create_hub_instance(self) -> Self:
         """Create an independent runtime plugin instance for one hub."""
