@@ -147,91 +147,6 @@ class PollOutcome(StrEnum):
         return self in (PollOutcome.SUCCESS, PollOutcome.PARTIAL, PollOutcome.DISCARDED)
 
 
-# ==================================== plugin base class ====================================================================
-
-
-@dataclass
-class base_battery_config:
-    """Configuration for battery sensors."""
-
-    battery_sensor_type: list[SelectEntityDescription] | None = None
-    battery_sensor_name_prefix: str | None = None
-    battery_sensor_key_prefix: str | None = None
-
-
-@dataclass
-class plugin_base:
-    """Base class for plugin implementations."""
-
-    plugin_name: str
-    plugin_manufacturer: str
-    SENSOR_TYPES: Sequence[SensorEntityDescription]
-    BUTTON_TYPES: Sequence[ButtonEntityDescription]
-    NUMBER_TYPES: Sequence[NumberEntityDescription]
-    SELECT_TYPES: Sequence[SelectEntityDescription]
-    SWITCH_TYPES: Sequence[SwitchEntityDescription]
-    TIME_TYPES: Sequence[TimeEntityDescription]
-    EXTERNAL_SOURCE_TYPES: dict[str, UnitOfPower | None] = field(default_factory=dict)
-    BATTERY_CONFIG: base_battery_config | None = None
-    ENERGY_DASHBOARD_MAPPING: Any = None  # Optional energy dashboard configuration
-    block_size: int = 100
-    auto_block_ignore_readerror: bool | None = None  # if True or False, inserts a ignore_readerror statement for each block
-    # order16: str | None = None # ignored since 2025.09 - assuming "big" for all plugins
-    order32: str | None = None  # "big" or "little" - used to be Endian.BIG or Endian.LITTLE
-    inverter_model: str | None = None
-    default_holding_scangroup: str = SCAN_GROUP_DEFAULT
-    default_input_scangroup: str = SCAN_GROUP_DEFAULT  # or SCAN_GROUP_AUTO
-    auto_default_scangroup: str = SCAN_GROUP_FAST  # only used when default_xxx_scangroup is set to SCAN_GROUP_AUTO
-    auto_slow_scangroup: str = SCAN_GROUP_MEDIUM  # only usedwhen default_xxx_scangroup is set to SCAN_GROUP_AUTO
-    autorepeat_local_outputs: list[str] = field(default_factory=list)  # any local outputs which autorepeat functions modify
-
-    def create_hub_instance(self) -> Self:
-        """Create an independent runtime plugin instance for one hub."""
-        return deepcopy(self)
-
-    def isAwake(self, datadict: dict[str, Any]) -> bool:
-        """Check if inverter is awake."""
-        return True  # always awake by default
-
-    def wakeupButton(self) -> str | None:
-        """Return the key for the wakeup button, if any."""
-        return None  # no wakeup button
-
-    async def async_determineInverterType(self, hub: Any, configdict: dict[str, Any]) -> int:
-        """Determine the inverter type from configuration."""
-        return 0
-
-    async def async_determineInverterData(self, hub: Any, configdict: dict[str, Any]) -> bool:
-        """Determine inverter data from hub."""
-        return False
-
-    def matchInverterWithMask(
-        self,
-        inverterspec: Any,
-        entitymask: Any,
-        serialnumber: str = "not relevant",
-        blacklist: list[str] | None = None,
-    ) -> bool:
-        """Match inverter with mask."""
-        return False
-
-    def localDataCallback(self, hub: Any) -> bool:
-        """Called when local data is updated or on startup."""
-        return True
-
-    def getModel(self, new_data: dict[str, Any]) -> str | None:
-        """Get model from data dictionary."""
-        return None
-
-    def getSoftwareVersion(self, new_data: dict[str, Any]) -> str | None:
-        """Get software version from data dictionary."""
-        return None
-
-    def getHardwareVersion(self, new_data: dict[str, Any]) -> str | None:
-        """Get hardware version from data dictionary."""
-        return None
-
-
 # =================================== base class for sensor entity descriptions =========================================
 
 
@@ -515,6 +430,92 @@ def matches_modbus_protocol(hub: Any, description: Any) -> bool:
     if max_version is not None and version > max_version:
         return False
     return True
+
+
+# ==================================== plugin base class ====================================================================
+
+
+@dataclass
+class base_battery_config:
+    """Configuration for battery sensors."""
+
+    battery_sensor_type: list[BaseModbusSelectEntityDescription] | None = None
+    battery_sensor_name_prefix: str | None = None
+    battery_sensor_key_prefix: str | None = None
+
+
+@dataclass
+class plugin_base:
+    """Base class for plugin implementations."""
+
+    plugin_name: str
+    plugin_manufacturer: str
+    SENSOR_TYPES: Sequence[BaseModbusSensorEntityDescription]
+    BUTTON_TYPES: Sequence[BaseModbusButtonEntityDescription]
+    NUMBER_TYPES: Sequence[BaseModbusNumberEntityDescription]
+    SELECT_TYPES: Sequence[BaseModbusSelectEntityDescription]
+    SWITCH_TYPES: Sequence[BaseModbusSwitchEntityDescription]
+    TIME_TYPES: Sequence[BaseModbusTimeEntityDescription]
+    EXTERNAL_SOURCE_TYPES: dict[str, UnitOfPower | None] = field(default_factory=dict)
+    DEVICE_GROUP_NAMES: dict[str, str] = field(default_factory=dict)
+    BATTERY_CONFIG: base_battery_config | None = None
+    ENERGY_DASHBOARD_MAPPING: Any = None  # Optional energy dashboard configuration
+    block_size: int = 100
+    auto_block_ignore_readerror: bool | None = None  # if True or False, inserts a ignore_readerror statement for each block
+    # order16: str | None = None # ignored since 2025.09 - assuming "big" for all plugins
+    order32: str | None = None  # "big" or "little" - used to be Endian.BIG or Endian.LITTLE
+    inverter_model: str | None = None
+    default_holding_scangroup: str = SCAN_GROUP_DEFAULT
+    default_input_scangroup: str = SCAN_GROUP_DEFAULT  # or SCAN_GROUP_AUTO
+    auto_default_scangroup: str = SCAN_GROUP_FAST  # only used when default_xxx_scangroup is set to SCAN_GROUP_AUTO
+    auto_slow_scangroup: str = SCAN_GROUP_MEDIUM  # only usedwhen default_xxx_scangroup is set to SCAN_GROUP_AUTO
+    autorepeat_local_outputs: list[str] = field(default_factory=list)  # any local outputs which autorepeat functions modify
+
+    def create_hub_instance(self) -> Self:
+        """Create an independent runtime plugin instance for one hub."""
+        return deepcopy(self)
+
+    def isAwake(self, datadict: dict[str, Any]) -> bool:
+        """Check if inverter is awake."""
+        return True  # always awake by default
+
+    def wakeupButton(self) -> str | None:
+        """Return the key for the wakeup button, if any."""
+        return None  # no wakeup button
+
+    async def async_determineInverterType(self, hub: Any, configdict: dict[str, Any]) -> int:
+        """Determine the inverter type from configuration."""
+        return 0
+
+    async def async_determineInverterData(self, hub: Any, configdict: dict[str, Any]) -> bool:
+        """Determine inverter data from hub."""
+        return False
+
+    def matchInverterWithMask(
+        self,
+        inverterspec: Any,
+        entitymask: Any,
+        serialnumber: str = "not relevant",
+        blacklist: list[str] | None = None,
+    ) -> bool:
+        """Match inverter with mask."""
+        return False
+
+    def localDataCallback(self, hub: Any) -> bool:
+        """Called when local data is updated or on startup."""
+        return True
+
+    def getModel(self, new_data: dict[str, Any]) -> str | None:
+        """Get model from data dictionary."""
+        return None
+
+    def getSoftwareVersion(self, new_data: dict[str, Any]) -> str | None:
+        """Get software version from data dictionary."""
+        return None
+
+    def getHardwareVersion(self, new_data: dict[str, Any]) -> str | None:
+        """Get hardware version from data dictionary."""
+        return None
 
 
 # ========================= autorepeat aux functions to be used on hub.data dictionary ===============================

@@ -56,10 +56,6 @@ from custom_components.solax_modbus.const import (
     value_function_sync_rtc_ymd,
 )
 
-# from homeassistant.components.number import NumberEntityDescription
-# from homeassistant.components.select import SelectEntityDescription
-# from homeassistant.components.button import ButtonEntityDescription
-# from homeassistant.components.switch import SwitchEntityDescription
 from .pymodbus_compat import DataType, convert_from_registers
 
 _LOGGER = logging.getLogger(__name__)

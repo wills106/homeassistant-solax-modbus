@@ -131,6 +131,7 @@ from .const import (
     descriptor_optional_depends,
     is_inputless_computed_sensor,
     matches_active_when,
+    plugin_base,
 )
 from .core_modbus import async_prepare_core_connection, configured_core_connection
 from .device_registry_lookup import device_info_as_dict, link_parent_device
@@ -458,18 +459,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 # Device groups that a config option can switch off, and the option controlling each.
-# Display names for sub-devices, where a plain title-case of the group key would read badly.
-DEVICE_GROUP_NAMES: dict[str, str] = {
-    "dry_contact": "Dry Contact",
-    "external_generator": "External Generator",
-    "eps": "EPS",
-    "vpp": "Remote Control Auto",
-    "vpp_direct": "Remote Control Direct",
-    "pm": "Parallel",
-    "ems": "EMS/V2G",
-    "datahub": "Datahub",
-}
-
+# The default display name for a group is the key converted to title case with _ replaced with spaces.
+# This can be overridden on a plugin-by-plugin basis by populating DEVICE_GROUP_NAMES.
 GATED_DEVICE_GROUPS: dict[str, tuple[str, bool]] = {
     "dry_contact": (CONF_READ_DCB, DEFAULT_READ_DCB),
     "external_generator": (CONF_READ_GEN, DEFAULT_READ_GEN),
@@ -729,7 +720,7 @@ class SolaXModbusHub:
         self.sleepnone: list[str] = []  # sensors that will be cleared in sleepmode
         self.writequeue: dict[tuple[int, int], PendingWrite] = {}  # requests to retry when the inverter wakes
         _LOGGER.debug("%s: ready to call plugin to determine inverter type", self.name)
-        self.plugin = plugin.plugin_instance.create_hub_instance()
+        self.plugin: plugin_base = plugin.plugin_instance.create_hub_instance()
         self.plugin_module = plugin  # Store plugin module for accessing module-level functions
         self.register_external_sources()
         self._validate_register_func = getattr(plugin, "validate_register_data", None)  # Cache function reference
@@ -1159,13 +1150,13 @@ class SolaXModbusHub:
 
     def device_group_display_name(self, group: str) -> str:
         """Return the human readable name of a device group."""
-        return DEVICE_GROUP_NAMES.get(group, group.replace("_", " ").title())
+        return self.plugin.DEVICE_GROUP_NAMES.get(group, group.replace("_", " ").title())
 
     def group_device_info(self, group: str) -> DeviceInfo:
         """Return the DeviceInfo for a named sub-device (e.g. "dry_contact")."""
         device_info = DeviceInfo(
             identifiers=cast(set[tuple[str, str]], {(DOMAIN, self._name, group)}),
-            name=f"{self._name} {DEVICE_GROUP_NAMES.get(group, group.replace('_', ' ').title())}",
+            name=f"{self._name} {self.device_group_display_name(group)}",
             manufacturer=self.plugin.plugin_manufacturer,
         )
         # Link to the parent inverter (via_device_id on HA 2026.8+, legacy
@@ -2931,7 +2922,7 @@ class SolaXModbusHub:
         """Run lifecycle maintenance once per interval, with one measurement owner."""
         # Refresh external measurements here too: autorepeat also runs on skipped (slowdown) cycles.
         self.apply_external_overrides(self.data, interval)
-        local_outputs: list[str] = self.plugin.autorepeat_local_outputs if self.plugin is not None else []
+        local_outputs = self.plugin.autorepeat_local_outputs if self.plugin is not None else []
         previous = {key: self.data.get(key) for key in local_outputs}
         self.last_ts = _mtime.time()
         pending_stops = getattr(self, "_autorepeat_pending_stops", {})
