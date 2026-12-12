@@ -990,7 +990,7 @@ NUMBER_TYPES = [
     ),
     GrowattModbusNumberEntityDescription(
         # Persistent value, only used when 30410 is enabled
-        name="AC Charge Max Power VPP",
+        name="VPP AC Charge Max Power",
         key="vpp_ac_charge_max_power",
         register=30215,
         register_data_type=REGISTER_U16,
@@ -1010,7 +1010,7 @@ NUMBER_TYPES = [
     ),
     GrowattModbusNumberEntityDescription(
         # Non persistent value to limit EEPROM writes, only used when 30410 is enabled. Lowest value of 30215 and 20316 is taken.
-        name="AC Charge Max Power 2 VPP",
+        name="VPP AC Charge Max Power 2",
         key="vpp_ac_charge_max_power_2",
         register=30216,
         register_data_type=REGISTER_U16,
@@ -1586,7 +1586,7 @@ SELECT_TYPES = [
         icon="mdi:dip-switch",
     ),
     GrowattModbusSelectEntityDescription(
-        name="Allow AC charging VPP",
+        name="VPP Allow AC charging",
         key="allow_ac_charging_vpp",
         register=30410,
         register_data_type=REGISTER_U16,
