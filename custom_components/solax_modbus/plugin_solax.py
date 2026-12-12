@@ -1086,7 +1086,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         battery_charge = datadict.get("pm_battery_power_charge", 0)
         houseload = datadict.get("pm_total_house_load", 0)  # Use the calculated PM house load or value from external sensor
         houseload_alt = houseload
-        inverter_limit = datadict.get("remotecontrol_pm_inverter_limit", 60000)  # Limit set in localDataCallback.
+        inverter_limit = datadict.get("hub_total_system_capacity", 60000)  # Limit set in localDataCallback.
     elif parallel_setting == "Slave":
         # Slaves should not execute remote control
         _LOGGER.debug("[Mode8 Remote Control] Parallel mode detected (Slave): skipping remote control")
@@ -1721,8 +1721,9 @@ def value_function_remotecontrol_autorepeat_remaining(initval: int, descr: Any, 
     return max(mode_1to7, mode_8to9)
 
 
-def value_function_remotecontrol_current_power(initval: int, descr: Any, datadict: dict[str, Any]) -> Any:
-    # do not convert to int(); None is a valid value and is returned if VPP is inactive
+def value_function_fetch_local_data(initval: int, descr: Any, datadict: dict[str, Any]) -> Any:
+    """Fetches the descriptors value from the local data dictionary"""
+    # do not convert to int(); None is a valid value
     return datadict.get(descr.key, 0)
 
 
@@ -11153,7 +11154,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         device_group="vpp",
-        value_function=value_function_remotecontrol_current_power,
+        value_function=value_function_fetch_local_data,
         depends_on=[],
         allow_none=True,
         recompute_each_poll=True,
@@ -11167,7 +11168,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         device_group="vpp",
-        value_function=value_function_remotecontrol_current_power,
+        value_function=value_function_fetch_local_data,
         depends_on=[],
         allow_none=True,
         recompute_each_poll=True,
@@ -11181,7 +11182,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         device_group="vpp",
-        value_function=value_function_remotecontrol_current_power,
+        value_function=value_function_fetch_local_data,
         depends_on=[],
         allow_none=True,
         recompute_each_poll=True,
@@ -13142,6 +13143,15 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     #
     #####
     SolaXModbusSensorEntityDescription(
+        name="Configured Max System Power",
+        key="hub_total_system_capacity",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        value_function=value_function_fetch_local_data,
+        allowedtypes=AC | HYBRID,
+        icon="mdi:solar-power-variant",
+    ),
+    SolaXModbusSensorEntityDescription(
         name="Grid Feed-in Power",
         key="measured_power",
         native_unit_of_measurement=UnitOfPower.WATT,
@@ -14014,6 +14024,10 @@ class solax_plugin(plugin_base):
                         read_scale=new_read_scale,
                     )
 
+        # Track the configured hub total power rating in Watts
+        system_limit_w: int = hub.powerlimit
+        hub.data["hub_total_system_capacity"] = system_limit_w
+
         # For parallel mode Master inverters, use inverter_power_kw for active-power limits.
         # This allows proper ±limits for multi-inverter systems (e.g., 3× 15kW = ±45kW)
         parallel_setting = hub.data.get("parallel_setting", "Free")
@@ -14021,8 +14035,6 @@ class solax_plugin(plugin_base):
             # Use inverter_power_kw (total system capacity) for active-power limits.
             # The direct mode 2/3 charge/discharge power gets the same limits, so its
             # per-inverter rated limit (MAX_EXPORT) does not cap a parallel system.
-            system_limit_w = hub.inverterPowerKw * 1000  # Convert kW to W
-            hub.data["remotecontrol_pm_inverter_limit"] = system_limit_w
             for key in ("remotecontrol_active_power", "remotecontrol_charge_discharge_power_direct"):
                 number_entity = hub.numberEntities.get(key)
                 if number_entity:
@@ -14033,7 +14045,7 @@ class solax_plugin(plugin_base):
                         native_min_value=-system_limit_w,
                         native_max_value=system_limit_w,
                     )
-                    _LOGGER.debug("Parallel Master: Set %s limits to ±%sW (inverter_power_kw=%skW)", key, system_limit_w, hub.inverterPowerKw)
+                    _LOGGER.debug("Parallel Master: Set %s limits to ±%sW based on hub configured system power limit.", key, system_limit_w)
 
         # For single inverters or if config_max_export is enabled, use config_max_export.
         # Parallel Master active-power limits are handled above using total system power,
