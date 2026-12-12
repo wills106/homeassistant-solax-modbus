@@ -11664,4 +11664,3 @@ plugin_instance = growatt_plugin(
     MIGRATION_KEYS=MIGRATION_KEYS,
     MIGRATION_ENTITY_IDS=MIGRATION_ENTITY_IDS,
 )
-)
