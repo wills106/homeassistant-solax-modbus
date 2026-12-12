@@ -2568,10 +2568,10 @@ MAX_EXPORT: list[tuple[str, int | float]] = [
     ("U37", 3700),  # Gen2 X1 SK-SU
     ("L50E", 4600),  # Gen2 X1 SK-TL
     ("U50", 4600),  # Gen2 X1 SK-SU
-    ("H1E30", 5000),  # Gen3 X1
-    ("H1E37", 5000),  # Gen3 X1
-    ("H1E46", 6000),  # Gen3 X1
-    ("H1E5", 6000),  # Gen3 X1
+    ("H1E30", 3000),  # Gen3 X1
+    ("H1E37", 3700),  # Gen3 X1
+    ("H1E46", 4600),  # Gen3 X1
+    ("H1E5", 5000),  # Gen3 X1
     ("H1I30", 5000),  # Gen3 X1
     ("H1I37", 5000),  # Gen3 X1
     ("H1I46", 6000),  # Gen3 X1
