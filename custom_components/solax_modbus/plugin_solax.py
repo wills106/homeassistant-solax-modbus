@@ -61,7 +61,9 @@ from custom_components.solax_modbus.const import (
     UnitOfReactivePower,
     autorepeat_remaining,
     autorepeat_stop,
+    cart2pol,
     plugin_base,
+    pol2cart,
     scale_function_clamp_positive,
     value_function_disable_enable,
     value_function_enable_disable,
@@ -215,6 +217,16 @@ def validate_register_data(descr: Any, value: Any, datadict: dict[str, Any]) -> 
         pm_last_known_values[descr.key] = value
 
     return value
+
+
+def _clamp_vpp_apparent_power(inverter_limit: int, active_power: int, reactive_power: int) -> tuple[int, int, bool]:
+    apparent_power, power_angle = cart2pol(active_power, reactive_power)
+    was_clamped = apparent_power > inverter_limit
+    if was_clamped:
+        clamped_active_power, clamped_reactive_power = pol2cart(inverter_limit, power_angle)
+        active_power = int(clamped_active_power)
+        reactive_power = int(clamped_reactive_power)
+    return (active_power, reactive_power, was_clamped)
 
 
 # ======================= end of bitmask handling code =============================================
@@ -463,10 +475,28 @@ def _build_direct_vpp_command_gen3(mode: int, data: dict[str, Any], allow_defaul
     def value(key: str) -> int:
         return _direct_vpp_value(mode, data, DIRECT_VPP_PARAMETER_MODES_GEN3, descriptions, allow_defaults, key)
 
+    active_power = value("remotecontrol_active_power_direct")
+    reactive_power = value("remotecontrol_reactive_power_direct")
+
+    # For GEN3 we must apply hard limit checks on the inverter power settings to match
+    # the rating of the device. Testing shows it can otherwise overload the inverter.
+    inverter_limit = data.get("hub_total_system_capacity")
+    if inverter_limit is not None:
+        # If we have a limit applied, clamp the total apparent power to the inverter limit
+        # holding the same power factor (for most people reactive power will be set to 0
+        # so this is essentially just clamping active power, but the option is there).
+        active_power, reactive_power, was_clamped = _clamp_vpp_apparent_power(inverter_limit, active_power, reactive_power)
+        if was_clamped:
+            # Because this is a manual control, the user must correct this situation.
+            # Do not blindly issue the clamped command as this may not be what the user wants.
+            raise HomeAssistantError(
+                f"Apparent power selected in direct VPP mode exceeds inverter limits (±{inverter_limit}W). For same power factor, limit active power to {active_power}W and reactive power to {reactive_power}W"
+            )
+
     payload = [
         (REGISTER_U16, mode),
-        (REGISTER_S32, value("remotecontrol_active_power_direct")),
-        (REGISTER_S32, value("remotecontrol_reactive_power_direct")),
+        (REGISTER_S32, active_power),
+        (REGISTER_S32, reactive_power),
     ]
     return 0x7C, payload
 
@@ -609,6 +639,27 @@ def _build_autorepeat_vpp_command_gen3(datadict: dict[str, Any], power_control: 
     if power_control == "Disabled":
         active_power = 0
         reactive_power = 0
+
+    # For GEN3 we must apply hard limits on the inverter power settings to match
+    # the rating of the device. Testing shows it can otherwise overload the inverter.
+    inverter_limit = datadict.get("hub_total_system_capacity")
+    if inverter_limit is not None:
+        # If we have a limit applied, clamp the total apparent power to the inverter limit
+        # holding the same power factor (for most people reactive power will be set to 0
+        # so this is essentially just clamping active power, but the option is there).
+        old_active_power = active_power
+        old_reactive_power = reactive_power
+        active_power, reactive_power, was_clamped = _clamp_vpp_apparent_power(inverter_limit, active_power, reactive_power)
+        if was_clamped:
+            _LOGGER.debug(
+                "[Mode1 Remote Control] Clamping inverter set-point to system limits (±%sW). Active: %sW (was %sW), Reactive: %sW (was %sW)",
+                inverter_limit,
+                active_power,
+                old_active_power,
+                reactive_power,
+                old_reactive_power,
+            )
+
     # Send the whole control packet
     return [
         ("remotecontrol_power_control", power_control),
@@ -2301,7 +2352,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
             "battery_power_charge",
             "house_load",
         ),
-        autorepeat_optional_dependencies=("generator_power",),
+        autorepeat_optional_dependencies=("generator_power", "hub_total_system_capacity"),
         autorepeat_cadence=("measured_power", "pv_power_total", "inverter_power"),
     ),
     SolaxModbusButtonEntityDescription(
