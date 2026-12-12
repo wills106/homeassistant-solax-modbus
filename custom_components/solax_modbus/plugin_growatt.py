@@ -11623,6 +11623,26 @@ ENERGY_DASHBOARD_MAPPING = EnergyDashboardMapping(
 )
 
 
+# Entity keys renamed in 2026.12.01 (VPP): old key -> new key. Used to migrate existing entity registry entries.
+MIGRATION_KEYS = {
+    "vpp_status": "vpp_status_vpp",
+    "vpp_ac_charge_max_power": "ac_charge_max_power_vpp",
+    "vpp_ac_charge_max_power_2": "ac_charge_max_power_2_vpp",
+    "vpp_remote_control": "vpp_remote_control_vpp",
+    "vpp_time": "vpp_time_vpp",
+    "vpp_power": "vpp_power_vpp",
+    "vpp_allow_ac_charging": "allow_ac_charging_vpp",
+    "battery_operating_status_VPP": "battery_operating_status_vpp",
+}
+# old key -> new entity_id suffix, only for entities whose display name changed too
+MIGRATION_ENTITY_IDS = {
+    "vpp_ac_charge_max_power": "ac_charge_max_power_vpp",
+    "vpp_ac_charge_max_power_2": "ac_charge_max_power_2_vpp",
+    "vpp_allow_ac_charging": "allow_ac_charging_vpp",
+}
+
+
+
 plugin_instance = growatt_plugin(
     plugin_name="Growatt",
     plugin_manufacturer="Growatt New Energy",
@@ -11641,4 +11661,7 @@ plugin_instance = growatt_plugin(
     # power, voltage, current and load sensors are explicitly tagged SCAN_GROUP_FAST.
     # Holding registers (settings) keep the Default interval.
     default_input_scangroup=SCAN_GROUP_MEDIUM,
+    MIGRATION_KEYS=MIGRATION_KEYS,
+    MIGRATION_ENTITY_IDS=MIGRATION_ENTITY_IDS,
+)
 )
