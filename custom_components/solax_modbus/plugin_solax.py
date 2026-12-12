@@ -221,6 +221,15 @@ def validate_register_data(descr: Any, value: Any, datadict: dict[str, Any]) -> 
 
 SENSOR_TYPES: Sequence["SolaXModbusSensorEntityDescription"] = []
 
+DEVICE_GROUP_NAMES: dict[str, str] = {
+    "dry_contact": "Dry Contact",
+    "external_generator": "External Generator",
+    "eps": "EPS",
+    "vpp": "Remote Control Auto",
+    "vpp_direct": "Remote Control Direct",
+    "pm": "Parallel",
+}
+
 # ====================== find inverter type and details ===========================================
 
 
@@ -14014,6 +14023,7 @@ plugin_instance = solax_plugin(
     TIME_TYPES=TIME_TYPES,
     EXTERNAL_SOURCE_TYPES=EXTERNAL_SOURCE_TYPES,
     ENERGY_DASHBOARD_MAPPING=ENERGY_DASHBOARD_MAPPING,
+    DEVICE_GROUP_NAMES=DEVICE_GROUP_NAMES,
     block_size=100,
     # order16=Endian.BIG,
     order32="little",
