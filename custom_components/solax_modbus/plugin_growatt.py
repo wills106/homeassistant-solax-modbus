@@ -644,8 +644,8 @@ def value_function_inverter_module(initval: int, descr: Any, datadict: dict[str,
 
 
 def value_function_pv_power_1(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
-    voltage = datadict.get("pv_voltage_1")
-    current = datadict.get("pv_current_1")
+    voltage = datadict.get("pv_voltage_1_vpp")
+    current = datadict.get("pv_current_1_vpp")
     if voltage is None or current is None:
         return None
     try:
@@ -655,8 +655,8 @@ def value_function_pv_power_1(initval: int, descr: Any, datadict: dict[str, Any]
 
 
 def value_function_pv_power_2(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
-    voltage = datadict.get("pv_voltage_2")
-    current = datadict.get("pv_current_2")
+    voltage = datadict.get("pv_voltage_2_vpp")
+    current = datadict.get("pv_current_2_vpp")
     if voltage is None or current is None:
         return None
     try:
@@ -666,8 +666,8 @@ def value_function_pv_power_2(initval: int, descr: Any, datadict: dict[str, Any]
 
 
 def value_function_pv_power_3(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
-    voltage = datadict.get("pv_voltage_3")
-    current = datadict.get("pv_current_3")
+    voltage = datadict.get("pv_voltage_3_vpp")
+    current = datadict.get("pv_current_3_vpp")
     if voltage is None or current is None:
         return None
     try:
@@ -892,7 +892,7 @@ BUTTON_TYPES = [
     GrowattModbusButtonEntityDescription(
         # writes system time (Table 3-6) to 30104-30109
         name="Sync RTC",
-        key="sync_rtc",
+        key="sync_rtc_vpp",
         register=30104,
         device_group="vpp",
         allowedtypes=VPP,
@@ -917,7 +917,7 @@ NUMBER_TYPES = [
     ###
     GrowattModbusNumberEntityDescription(
         name="Active Power Limit",
-        key="active_power_limit",
+        key="active_power_limit_vpp",
         register=30151,
         fmt="i",
         native_min_value=0,
@@ -930,7 +930,7 @@ NUMBER_TYPES = [
     GrowattModbusNumberEntityDescription(
         # not persistent - lowest of 30151 and 30154 is taken
         name="Active Power Limit 2",
-        key="active_power_limit_2",
+        key="active_power_limit_2_vpp",
         register=30154,
         fmt="i",
         native_min_value=0,
@@ -942,7 +942,7 @@ NUMBER_TYPES = [
     ),
     GrowattModbusNumberEntityDescription(
         name="Reactive Power Limit",
-        key="reactive_power_limit",
+        key="reactive_power_limit_vpp",
         register=30160,
         register_data_type=REGISTER_S16,
         fmt="i",
@@ -1531,7 +1531,7 @@ SELECT_TYPES = [
     ),
     GrowattModbusSelectEntityDescription(
         name="Time 1 Mode",
-        key="time_1_mode",
+        key="time_1_mode_vpp",
         register=30380,
         register_data_type=REGISTER_U16,
         option_dict={
@@ -1552,7 +1552,7 @@ SELECT_TYPES = [
     ),
     GrowattModbusSelectEntityDescription(
         name="Time 2 Mode",
-        key="time_2_mode",
+        key="time_2_mode_vpp",
         register=30381,
         register_data_type=REGISTER_U16,
         option_dict={
@@ -2310,7 +2310,7 @@ SELECT_TYPES = [
 SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     GrowattModbusSensorEntityDescription(
         name="PV Power 1",
-        key="pv_power_1",
+        key="pv_power_1_vpp",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -2326,7 +2326,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="PV Power 2",
-        key="pv_power_2",
+        key="pv_power_2_vpp",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -2342,7 +2342,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="PV Power 3",
-        key="pv_power_3",
+        key="pv_power_3_vpp",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10286,7 +10286,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="Work Mode - Priority",
-        key="work_mode_priority",
+        key="work_mode_priority_vpp",
         register=31002,
         scale={
             0: "Load First",
@@ -10353,7 +10353,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="PV Voltage 1",
-        key="pv_voltage_1",
+        key="pv_voltage_1_vpp",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         register=31010,
@@ -10366,7 +10366,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="PV Current 1",
-        key="pv_current_1",
+        key="pv_current_1_vpp",
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
         register=31011,
@@ -10380,7 +10380,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="PV Voltage 2",
-        key="pv_voltage_2",
+        key="pv_voltage_2_vpp",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         register=31012,
@@ -10393,7 +10393,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="PV Current 2",
-        key="pv_current_2",
+        key="pv_current_2_vpp",
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
         register=31013,
@@ -10407,7 +10407,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="PV Voltage 3",
-        key="pv_voltage_3",
+        key="pv_voltage_3_vpp",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         register=31014,
@@ -10420,7 +10420,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="PV Current 3",
-        key="pv_current_3",
+        key="pv_current_3_vpp",
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
         register=31015,
@@ -10434,7 +10434,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="PV Power Total",
-        key="pv_power_total",
+        key="pv_power_total_vpp",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10450,7 +10450,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="Total Solar Energy",
-        key="total_solar_energy",
+        key="total_solar_energy_vpp",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -10480,7 +10480,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="Grid Frequency",
-        key="grid_frequency",
+        key="grid_frequency_vpp",
         native_unit_of_measurement=UnitOfFrequency.HERTZ,
         device_class=SensorDeviceClass.FREQUENCY,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10608,7 +10608,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="Inverter Temperature",
-        key="inverter_temperature",
+        key="inverter_temperature_vpp",
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10684,7 +10684,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
     ),
     GrowattModbusSensorEntityDescription(
         name="Battery Combined Power",
-        key="battery_combined_power",
+        key="battery_combined_power_vpp",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
