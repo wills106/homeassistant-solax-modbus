@@ -472,6 +472,14 @@ class BaseModbusNumberEntityDescription(NumberEntityDescription):
     async_write_function: Callable[[Any, int, Any, int | float], Awaitable[None]] | None = None
 
 
+def make_unique_id(hub_name: str, descriptor: Any, legacy: bool = False) -> str:
+    """Returns the expected unique id for a given descriptor"""
+    identity_key = descriptor.unique_id_key or descriptor.key
+    if legacy:
+        f"{hub_name}.{identity_key}"
+    return f"{hub_name}_{identity_key}"
+
+
 def modbus_protocol_version(hub: Any) -> int:
     """Return the detected Modbus protocol document version for a hub."""
     version = getattr(hub, "modbus_protocol_version", None)

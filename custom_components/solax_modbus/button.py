@@ -19,6 +19,7 @@ from .const import (
     WRITE_SINGLE_MODBUS,
     BaseModbusButtonEntityDescription,
     autorepeat_set,
+    make_unique_id,
     matches_modbus_protocol,
 )
 
@@ -92,7 +93,7 @@ class SolaXModbusButton(ButtonEntity):
         self._hub = hub
         self._modbus_addr = modbus_addr
         self._attr_device_info = device_info
-        # self.entity_id = "button." + platform_name + "_" + button_info.key
+        self._attr_unique_id = make_unique_id(platform_name, button_info)
         self._name = button_info.name
         self._key = button_info.key
         self.button_info = button_info
@@ -107,11 +108,6 @@ class SolaXModbusButton(ButtonEntity):
     def name(self) -> str:
         """Return the entity name (description name only — the device name provides context)."""
         return str(self._name or self._key)
-
-    @property
-    def unique_id(self) -> str | None:
-        identity_key = self.entity_description.unique_id_key or self._key
-        return f"{self._platform_name}_{identity_key}"
 
     async def async_press(self) -> None:
         """Write the button value."""
