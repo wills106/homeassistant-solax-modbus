@@ -1,4 +1,5 @@
 import logging
+import math
 import pathlib
 from collections.abc import Awaitable, Callable, Sequence
 from copy import deepcopy
@@ -515,6 +516,20 @@ def matches_modbus_protocol(hub: Any, description: Any) -> bool:
     if max_version is not None and version > max_version:
         return False
     return True
+
+
+def pol2cart(r: float, theta: float) -> tuple[float, float]:
+    """Convert polar (radians) to cartesian coordinate"""
+    x = r * math.cos(theta)
+    y = r * math.sin(theta)
+    return x, y
+
+
+def cart2pol(x: float, y: float) -> tuple[float, float]:
+    """Convert cartesian to polar (radians) coordinate"""
+    r = (x**2 + y**2) ** 0.5
+    theta = math.atan2(y, x)
+    return r, theta
 
 
 # ========================= autorepeat aux functions to be used on hub.data dictionary ===============================
