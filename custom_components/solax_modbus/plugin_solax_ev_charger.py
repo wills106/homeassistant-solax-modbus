@@ -96,6 +96,12 @@ ALLDEFAULT = 0  # should be equivalent to GEN1 | GEN2 | X1 | X3
 
 SENSOR_TYPES: list[Any] = []
 
+DEVICE_GROUP_NAMES: dict[str, str] = {
+    "pm": "Parallel",
+    "ems": "EMS/V2G",
+    "datahub": "Datahub",
+}
+
 # ====================== find inverter type and details ===========================================
 
 
@@ -3743,6 +3749,7 @@ plugin_instance = solax_ev_charger_plugin(
         ),
     ],
     TIME_TYPES=TIME_TYPES,
+    DEVICE_GROUP_NAMES=DEVICE_GROUP_NAMES,
     block_size=100,
     # order16=Endian.BIG,
     order32="little",
