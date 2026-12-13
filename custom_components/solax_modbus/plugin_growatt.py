@@ -124,6 +124,15 @@ SPF_SINGLE_MPPT_SERIAL_PREFIXES = ["YRE", "TTJ", "BNJ", "KAM", "067", "113", "50
 
 # ======================= end of bitmask handling code =============================================
 
+DEVICE_GROUP_NAMES: dict[str, str] = {
+    "dry_contact": "Dry Contact",
+    "external_generator": "External Generator",
+    "eps": "EPS",
+    "vpp": "VPP",
+    "vpp_direct": "Remote Control Direct",
+    "pm": "Parallel",
+}
+
 # ====================== find inverter type and details ===========================================
 
 
@@ -11738,6 +11747,7 @@ plugin_instance = growatt_plugin(
     SWITCH_TYPES=[],
     TIME_TYPES=TIME_TYPES,
     ENERGY_DASHBOARD_MAPPING=ENERGY_DASHBOARD_MAPPING,
+    DEVICE_GROUP_NAMES=DEVICE_GROUP_NAMES,
     block_size=100,
     # order16 = "big",
     order32="big",
