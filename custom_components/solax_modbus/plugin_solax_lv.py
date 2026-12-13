@@ -13,7 +13,6 @@ from homeassistant.const import (
     UnitOfFrequency,
     UnitOfPower,
     UnitOfReactiveEnergy,
-    UnitOfReactivePower,
     UnitOfTemperature,
 )
 from homeassistant.helpers.entity import EntityCategory  # type: ignore[attr-defined]  # HA stubs incomplete
@@ -40,6 +39,7 @@ from custom_components.solax_modbus.const import (
     BaseModbusSensorEntityDescription,
     BaseModbusSwitchEntityDescription,
     BaseModbusTimeEntityDescription,
+    UnitOfReactivePower,
     plugin_base,
     scale_function_clamp_positive,
     value_function_gen4time,
