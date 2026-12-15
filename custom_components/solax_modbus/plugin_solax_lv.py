@@ -27,11 +27,13 @@ from custom_components.solax_modbus.const import (
     REGISTER_STR,
     REGISTER_U16,
     REGISTER_U32,
+    REGISTER_WORDS,
     SCAN_GROUP_AUTO,
     SCAN_GROUP_DEFAULT,
     SCAN_GROUP_FAST,
     SCAN_GROUP_MEDIUM,
     TIME_OPTIONS_GEN4,
+    WRITE_MULTI_MODBUS,
     BaseModbusButtonEntityDescription,
     BaseModbusNumberEntityDescription,
     BaseModbusSelectEntityDescription,
@@ -43,6 +45,8 @@ from custom_components.solax_modbus.const import (
     scale_function_clamp_positive,
     value_function_gen4time,
     value_function_pv_power_total,
+    value_function_rtc_bytes,
+    value_function_sync_rtc_ymd,
 )
 
 from .pymodbus_compat import DataType, convert_from_registers
@@ -229,7 +233,17 @@ def value_function_battery_voltage_cell_difference(initval: int, descr: Any, dat
 
 # ================================= Button Declarations ============================================================
 
-BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = []
+BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
+    SolaxModbusButtonEntityDescription(
+        name="Sync RTC",
+        key="sync_rtc",
+        register=0x2280,
+        allowedtypes=AC | HYBRID,
+        write_method=WRITE_MULTI_MODBUS,
+        icon="mdi:home-clock",
+        value_function=value_function_sync_rtc_ymd,
+    ),
+]
 
 # ================================= Number Declarations ============================================================
 
@@ -253,6 +267,19 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     # Holding
     #
     #####
+    SolaXModbusSensorEntityDescription(
+        name="RTC",
+        key="rtc",
+        register=0x2280,
+        register_data_type=REGISTER_WORDS,
+        wordcount=3,
+        scale=value_function_rtc_bytes,
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_registry_enabled_default=False,
+        allowedtypes=AC | HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:clock",
+    ),
     SolaXModbusSensorEntityDescription(
         name="Charge 1 Start",
         key="charge_1_start",
