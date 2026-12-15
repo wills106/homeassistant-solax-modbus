@@ -3054,7 +3054,6 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         key="energy_storage_control_switch",
         register=33132,
         register_type=REG_INPUT,
-        scan_group=SCAN_GROUP_DEFAULT,
         scale={
             1: "Self-Use - No Grid Charging",
             17: "Backup/Reserve - No Grid Charging",
