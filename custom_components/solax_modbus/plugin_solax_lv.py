@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from homeassistant.components.number import NumberDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import (
     PERCENTAGE,
@@ -247,9 +248,45 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
 
 # ================================= Number Declarations ============================================================
 
-MAX_CURRENTS: list[tuple[str, int | float]] = []
+MAX_CURRENTS: list[tuple[str, int | float]] = [
+    ("HL1030", 75),
+    ("HL1037", 75),
+    ("HL1040", 75),
+    ("HL1050", 120),
+    ("HL1060", 120),
+    ("10J080", 190),
+]
 
-NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = []
+NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
+    SolaxModbusNumberEntityDescription(
+        name="Battery Charge Max Current",
+        key="battery_charge_max_current",
+        register=0x2504,
+        fmt="f",
+        native_min_value=2,
+        native_max_value=250,  # universal default
+        native_step=1,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=NumberDeviceClass.CURRENT,
+        allowedtypes=AC | HYBRID,
+        max_exceptions=MAX_CURRENTS,
+        icon="mdi:current-dc",
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Battery Discharge Max Current",
+        key="battery_discharge_max_current",
+        register=0x2505,
+        fmt="f",
+        native_min_value=2,
+        native_max_value=250,  # universal default
+        native_step=1,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=NumberDeviceClass.CURRENT,
+        allowedtypes=AC | HYBRID,
+        max_exceptions=MAX_CURRENTS,
+        icon="mdi:current-dc",
+    ),
+]
 
 # ================================= Switch Declarations ============================================================
 
@@ -257,7 +294,22 @@ SWITCH_TYPES: Sequence["SolaXModbusSwitchEntityDescription"] = []
 
 # ================================= Select Declarations ============================================================
 
-SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = []
+SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
+    SolaxModbusSelectEntityDescription(
+        name="Q Curve",
+        key="q-curve",
+        register=0x230B,
+        option_dict={
+            0: "Off",
+            1: "FixQPower",
+            4: "PF(p)",
+            5: "Q(u)",
+        },
+        allowedtypes=AC | HYBRID,
+        entity_registry_enabled_default=False,
+        icon="mdi:dip-switch",
+    ),
+]
 
 # ================================= Sennsor Declarations ============================================================
 
@@ -308,6 +360,18 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         icon="mdi:clock",
     ),
     SolaXModbusSensorEntityDescription(
+        key="q-curve",
+        register=0x230B,
+        scale={
+            0: "Off",
+            1: "FixQPower",
+            4: "PF(p)",
+            5: "Q(u)",
+        },
+        allowedtypes=AC | HYBRID,
+        internal=True,
+    ),
+    SolaXModbusSensorEntityDescription(
         name="Battery Brand",
         key="battery_brand",
         register=0x2500,
@@ -326,6 +390,18 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         entity_registry_enabled_default=False,
         allowedtypes=AC | HYBRID,
         icon="mdi:dip-switch",
+    ),
+    SolaXModbusSensorEntityDescription(
+        key="battery_charge_max_current",
+        register=0x2504,
+        allowedtypes=AC | HYBRID,
+        internal=True,
+    ),
+    SolaXModbusSensorEntityDescription(
+        key="battery_discharge_max_current",
+        register=0x2505,
+        allowedtypes=AC | HYBRID,
+        internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         name="Charge 1 Start",
@@ -1556,14 +1632,11 @@ class solax_lv_plugin(plugin_base):
             seriesnumber = "unknown"
 
         # derive invertertupe from seriiesnumber
-        if seriesnumber.startswith("HL1050"):
-            invertertype = HYBRID | GEN | X1  # X1-Hybrid-LV 5kW #2507
-            self.inverter_model = f"X1-Hybrid-LV {seriesnumber[4:5]}.{seriesnumber[5:6]}kW"
-        elif seriesnumber.startswith("HL1060"):
-            invertertype = HYBRID | GEN | X1  # X1-Hybrid-LV 6kW
+        if seriesnumber.startswith(("HL1030", "HL1037", "HL1040", "HL1050", "HL1060")):
+            invertertype = HYBRID | GEN | X1  # X1-Hybrid-LV 3-6kW
             self.inverter_model = f"X1-Hybrid-LV {seriesnumber[4:5]}.{seriesnumber[5:6]}kW"
         elif seriesnumber.startswith("10J080"):
-            invertertype = HYBRID | GEN2 | X1  # X1-Lite-LV 6kW
+            invertertype = HYBRID | GEN2 | X1  # X1-Lite-LV 8kW
             self.inverter_model = f"X1-Lite-LV {seriesnumber[4:5]}.{seriesnumber[5:6]}kW"
         else:
             invertertype = 0
