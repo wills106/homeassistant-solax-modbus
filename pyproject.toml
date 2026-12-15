@@ -51,7 +51,7 @@ skip-magic-trailing-comma = false
 line-ending = "lf"
 
 [tool.codespell]
-ignore-words-list = "hass,alot,datas,dof,fom,inout,ist,nam,nd,od,portugues,pullrequests,resset,rime,ser,te,ue,ue,uint,visability,wan,wanna,withing,wit,ocurr"
+ignore-words-list = "AFE,hass,alot,datas,dof,fom,inout,ist,nam,nd,od,portugues,pullrequests,resset,rime,ser,te,ue,ue,uint,visability,wan,wanna,withing,wit,ocurr"
 skip = "*.csv,*.json"
 
 [tool.pytest.ini_options]
