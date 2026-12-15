@@ -12,7 +12,6 @@ from homeassistant.const import (
     UnitOfEnergy,
     UnitOfFrequency,
     UnitOfPower,
-    UnitOfReactiveEnergy,
     UnitOfTemperature,
 )
 from homeassistant.helpers.entity import EntityCategory  # type: ignore[attr-defined]  # HA stubs incomplete
@@ -49,6 +48,14 @@ from custom_components.solax_modbus.const import (
 from .pymodbus_compat import DataType, convert_from_registers
 
 _LOGGER = logging.getLogger(__name__)
+
+
+try:
+    from homeassistant.const import UnitOfReactiveEnergy
+
+    _HAS_REACTIVE_ENERGY = True
+except ImportError:
+    _HAS_REACTIVE_ENERGY = False
 
 
 """ ============================================================================================
@@ -589,31 +596,37 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         rounding=1,
         allowedtypes=AC | HYBRID,
     ),
-    SolaXModbusSensorEntityDescription(
-        name="Today's Yield Reactive",
-        key="today_s_yield_reactive",
-        native_unit_of_measurement=UnitOfReactiveEnergy.KILO_VOLT_AMPERE_REACTIVE_HOUR,
-        device_class=SensorDeviceClass.REACTIVE_ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        register=0x018C,
-        scale=0.1,
-        register_type=REG_INPUT,
-        register_data_type=REGISTER_S16,
-        rounding=1,
-        allowedtypes=AC | HYBRID,
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="Total Yield Reactive",
-        key="total_yield_reactive",
-        native_unit_of_measurement=UnitOfReactiveEnergy.KILO_VOLT_AMPERE_REACTIVE_HOUR,
-        device_class=SensorDeviceClass.REACTIVE_ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        register=0x018D,
-        scale=0.1,
-        register_type=REG_INPUT,
-        register_data_type=REGISTER_U32,
-        rounding=1,
-        allowedtypes=AC | HYBRID,
+    *(
+        []
+        if not _HAS_REACTIVE_ENERGY
+        else [
+            SolaXModbusSensorEntityDescription(
+                name="Today's Yield Reactive",
+                key="today_s_yield_reactive",
+                native_unit_of_measurement=UnitOfReactiveEnergy.KILO_VOLT_AMPERE_REACTIVE_HOUR,
+                device_class=SensorDeviceClass.REACTIVE_ENERGY,
+                state_class=SensorStateClass.TOTAL_INCREASING,
+                register=0x018C,
+                scale=0.1,
+                register_type=REG_INPUT,
+                register_data_type=REGISTER_S16,
+                rounding=1,
+                allowedtypes=AC | HYBRID,
+            ),
+            SolaXModbusSensorEntityDescription(
+                name="Total Yield Reactive",
+                key="total_yield_reactive",
+                native_unit_of_measurement=UnitOfReactiveEnergy.KILO_VOLT_AMPERE_REACTIVE_HOUR,
+                device_class=SensorDeviceClass.REACTIVE_ENERGY,
+                state_class=SensorStateClass.TOTAL_INCREASING,
+                register=0x018D,
+                scale=0.1,
+                register_type=REG_INPUT,
+                register_data_type=REGISTER_U32,
+                rounding=1,
+                allowedtypes=AC | HYBRID,
+            ),
+        ]
     ),
     SolaXModbusSensorEntityDescription(
         name="Inverter Power Factor",
