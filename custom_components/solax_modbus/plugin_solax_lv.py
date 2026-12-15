@@ -372,8 +372,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Battery Brand",
-        key="battery_brand",
+        name="Battery Type",
+        key="battery_type",
         register=0x2500,
         scale={
             0x82: "Soluna",
@@ -404,7 +404,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Charge 1 Start",
         key="charge_1_start",
         register=0x2580,
         scale=value_function_sofartime,
@@ -412,7 +411,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Charge 1 Stop",
         key="charge_1_stop",
         register=0x2581,
         scale=value_function_sofartime,
@@ -420,7 +418,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Discharge 1 Start",
         key="discharge_1_start",
         register=0x2582,
         scale=value_function_sofartime,
@@ -428,7 +425,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Discharge 1 Stop",
         key="discharge_1_stop",
         register=0x2583,
         scale=value_function_sofartime,
@@ -436,7 +432,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Charge 2 Start",
         key="charge_2_start",
         register=0x2584,
         scale=value_function_sofartime,
@@ -444,7 +439,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Charge 2 Stop",
         key="charge_2_stop",
         register=0x2585,
         scale=value_function_sofartime,
@@ -452,7 +446,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Discharge 2 Start",
         key="discharge_2_start",
         register=0x2586,
         scale=value_function_sofartime,
@@ -460,7 +453,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Discharge 2 Stop",
         key="discharge_2_stop",
         register=0x2587,
         scale=value_function_sofartime,
@@ -468,33 +460,29 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Charge 3 Start",
         key="charge_3_start",
-        register=0x2580,
+        register=0x2588,
         scale=value_function_sofartime,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Charge 3 Stop",
         key="charge_3_stop",
-        register=0x2581,
+        register=0x2589,
         scale=value_function_sofartime,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Discharge 3 Start",
         key="discharge_3_start",
-        register=0x2582,
+        register=0x258A,
         scale=value_function_sofartime,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Discharge 3 Stop",
         key="discharge_3_stop",
-        register=0x2583,
+        register=0x258B,
         scale=value_function_sofartime,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
@@ -1378,8 +1366,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         allowedtypes=AC | HYBRID,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Battery Type",
-        key="battery_type",
+        name="Current Battery Type",
+        key="current_battery_type",
         register=0xC00,
         scale={
             0: "Not Connected",
@@ -1573,7 +1561,7 @@ TIME_TYPES = [
     SolaXModbusTimeEntityDescription(
         name="Charge 3 Start",
         key="charge_3_start",
-        register=0x2580,
+        register=0x2588,
         option_dict=TIME_OPTIONS_GEN4,
         allowedtypes=AC | HYBRID | GEN2,
         entity_category=EntityCategory.CONFIG,
@@ -1582,7 +1570,7 @@ TIME_TYPES = [
     SolaXModbusTimeEntityDescription(
         name="Charge 3 Stop",
         key="charge_3_stop",
-        register=0x2581,
+        register=0x2589,
         option_dict=TIME_OPTIONS_GEN4,
         allowedtypes=AC | HYBRID | GEN2,
         entity_category=EntityCategory.CONFIG,
@@ -1591,7 +1579,7 @@ TIME_TYPES = [
     SolaXModbusTimeEntityDescription(
         name="Discharge 3 Start",
         key="discharge_3_start",
-        register=0x2582,
+        register=0x258A,
         option_dict=TIME_OPTIONS_GEN4,
         allowedtypes=AC | HYBRID | GEN2,
         entity_category=EntityCategory.CONFIG,
@@ -1600,7 +1588,7 @@ TIME_TYPES = [
     SolaXModbusTimeEntityDescription(
         name="Discharge 3 Stop",
         key="discharge_3_stop",
-        register=0x2583,
+        register=0x258B,
         option_dict=TIME_OPTIONS_GEN4,
         allowedtypes=AC | HYBRID | GEN2,
         entity_category=EntityCategory.CONFIG,
