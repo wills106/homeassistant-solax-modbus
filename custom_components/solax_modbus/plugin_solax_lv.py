@@ -1028,17 +1028,20 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         name="MPPT Count",
         key="mppt_count",
-        register=0x0280,
+        register=0x280,
         register_type=REG_INPUT,
-        allowedtypes=HYBRID,
+        allowedtypes=HYBRID | GEN2,
         entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
     ),
     SolaXModbusSensorEntityDescription(
         name="MPPT Enabled",
         key="mppt",
-        register=0x0281,
+        register=0x281,
+        register_type=REG_INPUT,
         allowedtypes=HYBRID,
         entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
     ),
     SolaXModbusSensorEntityDescription(
         name="PV Voltage 1",
