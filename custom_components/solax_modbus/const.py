@@ -637,6 +637,19 @@ def value_function_gain_offset(initval: Any, descr: Any, datadict: dict[str, Any
     return float((initval + offset) * (gain / 100.0))
 
 
+def value_function_measured_power(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Load house to grid feed-in power from the primary meter source"""
+    # Determine the source sensor, which must be the first entry in depends_on
+    depends_on: list[str] | None = getattr(descr, "depends_on", None)
+    if depends_on is None:
+        return 0
+    source = depends_on[0]
+
+    # Read the source value and apply optional gain/offset correction to the
+    # raw value to account for CT inaccuracies
+    return value_function_gain_offset(datadict.get(source), descr, datadict)
+
+
 def value_function_grid_import(initval: Any, descr: Any, datadict: dict[str, Any]) -> int | float:
     """Calculate grid import power."""
     val: int | float = datadict.get("measured_power", 0)

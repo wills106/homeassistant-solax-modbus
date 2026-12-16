@@ -34,6 +34,7 @@ from custom_components.solax_modbus.const import (
     SCAN_GROUP_FAST,
     SCAN_GROUP_MEDIUM,
     TIME_OPTIONS_GEN4,
+    WRITE_DATA_LOCAL,
     WRITE_MULTI_MODBUS,
     BaseModbusButtonEntityDescription,
     BaseModbusNumberEntityDescription,
@@ -43,6 +44,7 @@ from custom_components.solax_modbus.const import (
     BaseModbusTimeEntityDescription,
     UnitOfReactivePower,
     plugin_base,
+    value_function_measured_power,
     value_function_pv_power_total,
     value_function_rtc_ymd_bytes,
     value_function_sofartime,
@@ -261,6 +263,42 @@ MAX_CURRENTS: list[tuple[str, int | float]] = [
 ]
 
 NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
+    ###
+    #
+    # Data only number types
+    #
+    ###
+    SolaxModbusNumberEntityDescription(
+        name="Config Measured Power Offset",
+        key="measured_power_offset",
+        allowedtypes=AC | HYBRID,
+        native_min_value=-200,
+        native_max_value=200,
+        native_step=0.5,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        entity_category=EntityCategory.CONFIG,
+        initvalue=0,
+        entity_registry_enabled_default=False,
+        write_method=WRITE_DATA_LOCAL,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Config Measured Power Gain",
+        key="measured_power_gain",
+        allowedtypes=AC | HYBRID,
+        native_min_value=90,  # Allow correction up to +/-10%.
+        native_max_value=110,
+        native_step=0.1,
+        native_unit_of_measurement=PERCENTAGE,
+        entity_category=EntityCategory.CONFIG,
+        initvalue=100,
+        entity_registry_enabled_default=False,
+        write_method=WRITE_DATA_LOCAL,
+    ),
+    ###
+    #
+    #  Normal number types
+    #
+    ###
     SolaxModbusNumberEntityDescription(
         name="Battery Charge Max Current",
         key="battery_charge_max_current",
@@ -298,6 +336,39 @@ SWITCH_TYPES: Sequence["SolaXModbusSwitchEntityDescription"] = []
 # ================================= Select Declarations ============================================================
 
 SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
+    ###
+    #
+    #  Data only select types
+    #
+    ###
+    SolaxModbusSelectEntityDescription(
+        name="External House Load Source",
+        key="external_house_load_source",
+        write_method=WRITE_DATA_LOCAL,
+        initvalue=None,  # empty = no source, derived value used
+        dynamic_options=True,
+        dynamic_device_class=SensorDeviceClass.POWER,
+        entity_category=EntityCategory.CONFIG,
+        icon="mdi:home-lightning-bolt-outline",
+        allowedtypes=AC | HYBRID,
+        # option_dict stays None: options come from the entity registry at runtime
+    ),
+    SolaxModbusSelectEntityDescription(
+        name="External Measured Power Source",
+        key="external_measured_power_source",
+        write_method=WRITE_DATA_LOCAL,
+        initvalue=None,
+        dynamic_options=True,
+        dynamic_device_class=SensorDeviceClass.POWER,
+        entity_category=EntityCategory.CONFIG,
+        icon="mdi:home-lightning-bolt-outline",
+        allowedtypes=AC | HYBRID,
+    ),
+    ###
+    #
+    #  Normal select types
+    #
+    ###
     SolaxModbusSelectEntityDescription(
         name="Q Curve",
         key="q-curve",
@@ -1362,7 +1433,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     ),
     SolaXModbusSensorEntityDescription(
         name="Measured Power",
-        key="measured_power",
+        key="meter_measured_power",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -1468,6 +1539,18 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     #
     #####
     SolaXModbusSensorEntityDescription(
+        name="Grid Feed-in Power",
+        key="measured_power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_function=value_function_measured_power,
+        external_override="external_measured_power",
+        allowedtypes=AC | HYBRID,
+        depends_on=["meter_measured_power"],
+        icon="mdi:home-export-outline",
+    ),
+    SolaXModbusSensorEntityDescription(
         name="PV Power Total",
         key="pv_power_total",
         value_function=value_function_pv_power_total,
@@ -1481,6 +1564,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         name="House Load",
         key="house_load",
+        external_override="external_house_load",
         value_function=value_function_house_load,
         depends_on=["inverter_power", "measured_power"],
         native_unit_of_measurement=UnitOfPower.WATT,
@@ -1801,6 +1885,11 @@ ENERGY_DASHBOARD_MAPPING = EnergyDashboardMapping(
     ],
 )
 
+EXTERNAL_SOURCE_TYPES: dict[str, UnitOfPower | None] = {
+    "house_load": UnitOfPower.WATT,
+    "measured_power": UnitOfPower.WATT,
+}
+
 plugin_instance = solax_lv_plugin(
     plugin_name="SolaX",
     plugin_manufacturer="SolaX Power",
@@ -1810,6 +1899,7 @@ plugin_instance = solax_lv_plugin(
     SELECT_TYPES=SELECT_TYPES,
     SWITCH_TYPES=SWITCH_TYPES,
     TIME_TYPES=TIME_TYPES,
+    EXTERNAL_SOURCE_TYPES=EXTERNAL_SOURCE_TYPES,
     ENERGY_DASHBOARD_MAPPING=ENERGY_DASHBOARD_MAPPING,
     block_size=100,
     order32="big",
