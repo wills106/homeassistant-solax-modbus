@@ -234,7 +234,7 @@ def value_function_house_load(initval: int, descr: Any, datadict: dict[str, Any]
 
 
 def value_function_battery_voltage_cell_difference(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
-    return float(datadict.get("cell_voltage_high", 0)) - float(datadict.get("cell_voltage_low", 0))
+    return float(datadict.get("bms_cell_voltage_high", 0)) - float(datadict.get("bms_cell_voltage_low", 0))
 
 
 # ================================= Button Declarations ============================================================
@@ -462,6 +462,9 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
             0xEC: "Lemoen",
             0xEE: "Lanni",
             0x82: "Soluna",
+            # 0x??: "Cyclone",
+            # 0x??: "SC-Li",
+            # 0x??: "HuaWei",
         },
         entity_registry_enabled_default=False,
         allowedtypes=AC | HYBRID,
@@ -1369,6 +1372,17 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SolaXModbusSensorEntityDescription(
+        name="Battery Capacity",
+        key="battery_capacity",
+        native_unit_of_measurement=PERCENTAGE,
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=0x487,
+        scale=0.1,
+        register_type=REG_INPUT,
+        allowedtypes=AC | HYBRID | GEN2,
+    ),
+    SolaXModbusSensorEntityDescription(
         name="Battery Input Energy Today",
         key="battery_input_energy_today",
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
@@ -1421,6 +1435,17 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         allowedtypes=AC | HYBRID,
     ),
     SolaXModbusSensorEntityDescription(
+        name="Battery Capacity",
+        key="battery_capacity",
+        native_unit_of_measurement=PERCENTAGE,
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=0x48D,
+        scale=0.1,
+        register_type=REG_INPUT,
+        allowedtypes=AC | HYBRID | GEN,
+    ),
+    SolaXModbusSensorEntityDescription(
         name="PV Power Raw Total",
         key="pv_power_raw_total",
         native_unit_of_measurement=UnitOfPower.WATT,
@@ -1444,9 +1469,17 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_data_type=REGISTER_S32,
         allowedtypes=AC | HYBRID,
     ),
+    #####
+    #
+    # SolaX LV Battery BMS
+    #
+    #####
+    # TODO: BMS Range (0xC00-0xFFF) seems device dependent, need to find
+    # a way to identify them correctly - probably with gating on some
+    # other entity.
     SolaXModbusSensorEntityDescription(
-        name="Current Battery Type",
-        key="current_battery_type",
+        name="BMS Comm State",
+        key="bms_comm_state",
         register=0xC00,
         scale={
             0: "Not Connected",
@@ -1460,43 +1493,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         icon="mdi:battery-unknown",
     ),
     SolaXModbusSensorEntityDescription(
-        name="Battery Capacity",
-        key="battery_capacity",
-        native_unit_of_measurement=PERCENTAGE,
-        device_class=SensorDeviceClass.BATTERY,
-        state_class=SensorStateClass.MEASUREMENT,
-        register=0xC04,
-        scale=0.1,
-        register_type=REG_INPUT,
-        allowedtypes=AC | HYBRID,
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="Battery Temp High",
-        key="battery_temp_high",
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        device_class=SensorDeviceClass.TEMPERATURE,
-        register=0xC07,
-        register_type=REG_INPUT,
-        register_data_type=REGISTER_S16,
-        scale=0.1,
-        allowedtypes=AC | HYBRID,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="Battery Temp Low",
-        key="battery_temp_low",
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        device_class=SensorDeviceClass.TEMPERATURE,
-        register=0xC08,
-        register_type=REG_INPUT,
-        register_data_type=REGISTER_S16,
-        scale=0.1,
-        allowedtypes=AC | HYBRID,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="Cell Voltage High",
-        key="cell_voltage_high",
+        name="BMS Cell Voltage High",
+        key="bms_cell_voltage_high",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         register=0xC05,
@@ -1509,8 +1507,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         entity_registry_enabled_default=False,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Cell Voltage Low",
-        key="cell_voltage_low",
+        name="BMS Cell Voltage Low",
+        key="bms_cell_voltage_low",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         register=0xC06,
@@ -1523,10 +1521,62 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         entity_registry_enabled_default=False,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Battery Voltage Cell Difference",
-        key="battery_voltage_cell_difference",
+        name="BMS Battery Temp High",
+        key="bms_battery_temp_high",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        register=0xC07,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=0.1,
+        allowedtypes=AC | HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS Battery Temp Low",
+        key="bms_battery_temp_low",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        register=0xC08,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=0.1,
+        allowedtypes=AC | HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS Max Charge Current",
+        key="bms_max_charge_current",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        register=0xC09,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=0.1,
+        allowedtypes=AC | HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS Max Discharge Current",
+        key="bms_max_discharge_current",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        register=0xC0A,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scale=0.1,
+        allowedtypes=AC | HYBRID,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS Cell Voltage Difference",
+        key="bms_cell_voltage_difference",
         value_function=value_function_battery_voltage_cell_difference,
-        depends_on=["cell_voltage_high", "cell_voltage_low"],
+        depends_on=["bms_cell_voltage_high", "bms_cell_voltage_low"],
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
