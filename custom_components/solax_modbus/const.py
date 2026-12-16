@@ -147,91 +147,6 @@ class PollOutcome(StrEnum):
         return self in (PollOutcome.SUCCESS, PollOutcome.PARTIAL, PollOutcome.DISCARDED)
 
 
-# ==================================== plugin base class ====================================================================
-
-
-@dataclass
-class base_battery_config:
-    """Configuration for battery sensors."""
-
-    battery_sensor_type: list[SelectEntityDescription] | None = None
-    battery_sensor_name_prefix: str | None = None
-    battery_sensor_key_prefix: str | None = None
-
-
-@dataclass
-class plugin_base:
-    """Base class for plugin implementations."""
-
-    plugin_name: str
-    plugin_manufacturer: str
-    SENSOR_TYPES: Sequence[SensorEntityDescription]
-    BUTTON_TYPES: Sequence[ButtonEntityDescription]
-    NUMBER_TYPES: Sequence[NumberEntityDescription]
-    SELECT_TYPES: Sequence[SelectEntityDescription]
-    SWITCH_TYPES: Sequence[SwitchEntityDescription]
-    TIME_TYPES: Sequence[TimeEntityDescription]
-    EXTERNAL_SOURCE_TYPES: dict[str, UnitOfPower | None] = field(default_factory=dict)
-    BATTERY_CONFIG: base_battery_config | None = None
-    ENERGY_DASHBOARD_MAPPING: Any = None  # Optional energy dashboard configuration
-    block_size: int = 100
-    auto_block_ignore_readerror: bool | None = None  # if True or False, inserts a ignore_readerror statement for each block
-    # order16: str | None = None # ignored since 2025.09 - assuming "big" for all plugins
-    order32: str | None = None  # "big" or "little" - used to be Endian.BIG or Endian.LITTLE
-    inverter_model: str | None = None
-    default_holding_scangroup: str = SCAN_GROUP_DEFAULT
-    default_input_scangroup: str = SCAN_GROUP_DEFAULT  # or SCAN_GROUP_AUTO
-    auto_default_scangroup: str = SCAN_GROUP_FAST  # only used when default_xxx_scangroup is set to SCAN_GROUP_AUTO
-    auto_slow_scangroup: str = SCAN_GROUP_MEDIUM  # only usedwhen default_xxx_scangroup is set to SCAN_GROUP_AUTO
-    autorepeat_local_outputs: list[str] = field(default_factory=list)  # any local outputs which autorepeat functions modify
-
-    def create_hub_instance(self) -> Self:
-        """Create an independent runtime plugin instance for one hub."""
-        return deepcopy(self)
-
-    def isAwake(self, datadict: dict[str, Any]) -> bool:
-        """Check if inverter is awake."""
-        return True  # always awake by default
-
-    def wakeupButton(self) -> str | None:
-        """Return the key for the wakeup button, if any."""
-        return None  # no wakeup button
-
-    async def async_determineInverterType(self, hub: Any, configdict: dict[str, Any]) -> int:
-        """Determine the inverter type from configuration."""
-        return 0
-
-    async def async_determineInverterData(self, hub: Any, configdict: dict[str, Any]) -> bool:
-        """Determine inverter data from hub."""
-        return False
-
-    def matchInverterWithMask(
-        self,
-        inverterspec: Any,
-        entitymask: Any,
-        serialnumber: str = "not relevant",
-        blacklist: list[str] | None = None,
-    ) -> bool:
-        """Match inverter with mask."""
-        return False
-
-    def localDataCallback(self, hub: Any) -> bool:
-        """Called when local data is updated or on startup."""
-        return True
-
-    def getModel(self, new_data: dict[str, Any]) -> str | None:
-        """Get model from data dictionary."""
-        return None
-
-    def getSoftwareVersion(self, new_data: dict[str, Any]) -> str | None:
-        """Get software version from data dictionary."""
-        return None
-
-    def getHardwareVersion(self, new_data: dict[str, Any]) -> str | None:
-        """Get hardware version from data dictionary."""
-        return None
-
-
 # =================================== base class for sensor entity descriptions =========================================
 
 
@@ -239,6 +154,7 @@ class plugin_base:
 class BaseModbusSensorEntityDescription(SensorEntityDescription):
     """Base class for modbus sensor declarations."""
 
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     active_when: dict[str, tuple[Any, ...]] | None = None  # {sensor_key: allowed values}; entity is unavailable unless every polled key matches
@@ -335,6 +251,7 @@ def is_inputless_computed_sensor(description: Any) -> bool:
 class BaseModbusButtonEntityDescription(ButtonEntityDescription):
     """Base class for modbus button declarations."""
 
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     modbus_min: int | None = None  # Minimum protocol version as reported by register 0x82 (e.g. 100 for V001.00); not the document revision.
@@ -357,6 +274,7 @@ class BaseModbusButtonEntityDescription(ButtonEntityDescription):
 class BaseModbusSelectEntityDescription(SelectEntityDescription):
     """Base class for modbus select declarations."""
 
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     active_when: dict[str, tuple[Any, ...]] | None = None  # {sensor_key: allowed values}; entity is unavailable unless every polled key matches
@@ -385,6 +303,7 @@ class BaseModbusSelectEntityDescription(SelectEntityDescription):
 class BaseModbusSwitchEntityDescription(SwitchEntityDescription):
     """Base class for modbus switch declarations."""
 
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     active_when: dict[str, tuple[Any, ...]] | None = None  # {sensor_key: allowed values}; entity is unavailable unless every polled key matches
@@ -406,6 +325,7 @@ class BaseModbusSwitchEntityDescription(SwitchEntityDescription):
 class BaseModbusTimeEntityDescription(TimeEntityDescription):
     """Base class for modbus time declarations."""
 
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     active_when: dict[str, tuple[Any, ...]] | None = None  # {sensor_key: allowed values}; entity is unavailable unless every polled key matches
@@ -437,8 +357,7 @@ class BaseModbusTimeEntityDescription(TimeEntityDescription):
 class BaseModbusNumberEntityDescription(NumberEntityDescription):
     """Base class for modbus number declarations."""
 
-    unique_id_key: str | None = None  # optional stable identity when the data key differs
-
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     active_when: dict[str, tuple[Any, ...]] | None = None  # {sensor_key: allowed values}; entity is unavailable unless every polled key matches
@@ -466,6 +385,14 @@ class BaseModbusNumberEntityDescription(NumberEntityDescription):
     suggested_display_precision: int | None = None
     # Optional transactional writer: (hub, unit, description, raw value). Must raise on failure.
     async_write_function: Callable[[Any, int, Any, int | float], Awaitable[None]] | None = None
+
+
+def make_unique_id(hub_name: str, descriptor: Any, legacy: bool = False) -> str:
+    """Returns the expected unique id for a given descriptor"""
+    identity_key = descriptor.unique_id_key or descriptor.key
+    if legacy:
+        f"{hub_name}.{identity_key}"
+    return f"{hub_name}_{identity_key}"
 
 
 def modbus_protocol_version(hub: Any) -> int:
@@ -517,6 +444,92 @@ def matches_modbus_protocol(hub: Any, description: Any) -> bool:
     return True
 
 
+# ==================================== plugin base class ====================================================================
+
+
+@dataclass
+class base_battery_config:
+    """Configuration for battery sensors."""
+
+    battery_sensor_type: list[BaseModbusSelectEntityDescription] | None = None
+    battery_sensor_name_prefix: str | None = None
+    battery_sensor_key_prefix: str | None = None
+
+
+@dataclass
+class plugin_base:
+    """Base class for plugin implementations."""
+
+    plugin_name: str
+    plugin_manufacturer: str
+    SENSOR_TYPES: Sequence[BaseModbusSensorEntityDescription]
+    BUTTON_TYPES: Sequence[BaseModbusButtonEntityDescription]
+    NUMBER_TYPES: Sequence[BaseModbusNumberEntityDescription]
+    SELECT_TYPES: Sequence[BaseModbusSelectEntityDescription]
+    SWITCH_TYPES: Sequence[BaseModbusSwitchEntityDescription]
+    TIME_TYPES: Sequence[BaseModbusTimeEntityDescription]
+    EXTERNAL_SOURCE_TYPES: dict[str, UnitOfPower | None] = field(default_factory=dict)
+    DEVICE_GROUP_NAMES: dict[str, str] = field(default_factory=dict)
+    BATTERY_CONFIG: base_battery_config | None = None
+    ENERGY_DASHBOARD_MAPPING: Any = None  # Optional energy dashboard configuration
+    block_size: int = 100
+    auto_block_ignore_readerror: bool | None = None  # if True or False, inserts a ignore_readerror statement for each block
+    # order16: str | None = None # ignored since 2025.09 - assuming "big" for all plugins
+    order32: str | None = None  # "big" or "little" - used to be Endian.BIG or Endian.LITTLE
+    inverter_model: str | None = None
+    default_holding_scangroup: str = SCAN_GROUP_DEFAULT
+    default_input_scangroup: str = SCAN_GROUP_DEFAULT  # or SCAN_GROUP_AUTO
+    auto_default_scangroup: str = SCAN_GROUP_FAST  # only used when default_xxx_scangroup is set to SCAN_GROUP_AUTO
+    auto_slow_scangroup: str = SCAN_GROUP_MEDIUM  # only usedwhen default_xxx_scangroup is set to SCAN_GROUP_AUTO
+    autorepeat_local_outputs: list[str] = field(default_factory=list)  # any local outputs which autorepeat functions modify
+
+    def create_hub_instance(self) -> Self:
+        """Create an independent runtime plugin instance for one hub."""
+        return deepcopy(self)
+
+    def isAwake(self, datadict: dict[str, Any]) -> bool:
+        """Check if inverter is awake."""
+        return True  # always awake by default
+
+    def wakeupButton(self) -> str | None:
+        """Return the key for the wakeup button, if any."""
+        return None  # no wakeup button
+
+    async def async_determineInverterType(self, hub: Any, configdict: dict[str, Any]) -> int:
+        """Determine the inverter type from configuration."""
+        return 0
+
+    async def async_determineInverterData(self, hub: Any, configdict: dict[str, Any]) -> bool:
+        """Determine inverter data from hub."""
+        return False
+
+    def matchInverterWithMask(
+        self,
+        inverterspec: Any,
+        entitymask: Any,
+        serialnumber: str = "not relevant",
+        blacklist: list[str] | None = None,
+    ) -> bool:
+        """Match inverter with mask."""
+        return False
+
+    def localDataCallback(self, hub: Any) -> bool:
+        """Called when local data is updated or on startup."""
+        return True
+
+    def getModel(self, new_data: dict[str, Any]) -> str | None:
+        """Get model from data dictionary."""
+        return None
+
+    def getSoftwareVersion(self, new_data: dict[str, Any]) -> str | None:
+        """Get software version from data dictionary."""
+        return None
+
+    def getHardwareVersion(self, new_data: dict[str, Any]) -> str | None:
+        """Get hardware version from data dictionary."""
+        return None
+
+
 # ========================= autorepeat aux functions to be used on hub.data dictionary ===============================
 
 
@@ -557,9 +570,15 @@ def value_str_default(val: Any, default: str) -> str:
 
 def value_function_pv_power_total(initval: Any, descr: Any, datadict: dict[str, Any]) -> int | float:
     """Calculate total PV power from all strings."""
-    # changed: for performance reasons, we should not iterate over the entire datadict every polling cycle (contains hundreds ...)
-    total: int | float = 0
+    # If we have a raw total register, try that first, looking for a non-zero value.
+    total: int | float = datadict.get("pv_power_raw_total", 0)
+    if total:
+        return int(total)
+    # Otherwise sum individuals for cases where there is no raw total, or the total register
+    # is unreliable (returns 0 always). This will also happen if raw total does actually work
+    # but there is currently no PV, in which case individuals should sum to zero anyway.
     i = 1
+    total = 0
     while i <= MAX_PVSTRINGS:
         v = datadict.get(f"pv_power_{i}", None)
         if v is None:
