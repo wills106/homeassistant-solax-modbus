@@ -3169,7 +3169,7 @@ SENSOR_TYPES: list[SolisModbusSensorEntityDescription] = [
         allowedtypes=HYBRID,
         icon="mdi:battery-heart",
         entity_category=EntityCategory.DIAGNOSTIC,
-        scan_group=SCAN_GROUP_MEDIUM,
+        scan_group=SCAN_GROUP_FAST,
     ),
     SolisModbusSensorEntityDescription(
         name="BMS Battery Voltage",
