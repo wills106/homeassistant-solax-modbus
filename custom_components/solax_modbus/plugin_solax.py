@@ -30,6 +30,7 @@ from custom_components.solax_modbus.const import (
     DEFAULT_READ_EPS,
     DEFAULT_READ_PM,
     DEFAULT_READ_VPP,
+    MAX_PVSTRINGS,
     REG_HOLDING,
     REG_INPUT,
     REGISTER_S16,
@@ -228,7 +229,7 @@ async def async_read_serialnr(hub: Any, address: int) -> str | None:
     res = None
     inverter_data = None
     try:
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7)
+        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7, skip_recovery_holdoff=True)
         if inverter_data is not None and not inverter_data.isError():
             # Decode 7 registers (14 bytes) as string using clientless compat helper
             raw = convert_from_registers(inverter_data.registers[0:7], DataType.STRING, "big")  # type: ignore[attr-defined]  # DataType enum dynamic
@@ -7945,8 +7946,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
-        name="PV Power Total",
-        key="pv_power_total",
+        name="PV Power Raw Total",
+        key="pv_power_raw_total",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10819,35 +10820,10 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        allowedtypes=HYBRID | GEN | GEN2 | GEN3,
+        allowedtypes=HYBRID,
         blacklist=["PRI"],  # X1-FIT has no DC PV input
-        depends_on=[
-            "pv_power_1",
-            "pv_power_2",
-            "pv_power_3",
-            "pv_power_4",
-            "pv_power_5",
-            "pv_power_6",
-        ],
-        icon="mdi:solar-power-variant",
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="PV Power Total",
-        key="pv_power_total",
-        value_function=value_function_pv_power_total,
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        modbus_max=99,
-        allowedtypes=HYBRID | GEN4 | GEN5 | GEN6,
-        depends_on=[
-            "pv_power_1",
-            "pv_power_2",
-            "pv_power_3",
-            "pv_power_4",
-            "pv_power_5",
-            "pv_power_6",
-        ],
+        depends_on=[f"pv_power_{index}" for index in range(1, MAX_PVSTRINGS + 1)],
+        optional_depends_on=["pv_power_raw_total"],
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -12941,7 +12917,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         allowedtypes=MIC,
-        depends_on=[f"pv_power_{index}" for index in range(1, 11)],
+        depends_on=[f"pv_power_{index}" for index in range(1, MAX_PVSTRINGS + 1)],
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(

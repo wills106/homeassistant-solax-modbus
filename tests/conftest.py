@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 
@@ -27,7 +29,7 @@ class MockHub:
         """Configure a specific response for a read operation."""
         self._read_side_effects[(unit, address, count)] = response
 
-    async def async_read_input_registers(self, unit: int, address: int, count: int) -> MockModbusResponse:
+    async def async_read_input_registers(self, unit: int, address: int, count: int, **kwargs: Any) -> MockModbusResponse:
         """Simulate reading input registers."""
         key = (unit, address, count)
         if key in self._read_side_effects:
@@ -36,10 +38,10 @@ class MockHub:
         # Default empty response if not configured
         return MockModbusResponse(registers=[0] * count)
 
-    async def async_read_holding_registers(self, unit: int, address: int, count: int) -> MockModbusResponse:
+    async def async_read_holding_registers(self, unit: int, address: int, count: int, **kwargs: Any) -> MockModbusResponse:
         """Simulate reading holding registers."""
         # For now, treat same as input registers for mocking purposes
-        return await self.async_read_input_registers(unit, address, count)
+        return await self.async_read_input_registers(unit, address, count, **kwargs)
 
 
 @pytest.fixture

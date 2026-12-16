@@ -38,7 +38,7 @@ async def test_four_mppt_three_phase_detection(module: ModuleType, prefix: str, 
         expected |= module.EPS | module.DCB
     assert inverter_type == expected
     assert mock_hub.seriesnumber == serial
-    read.assert_awaited_once_with(unit=1, address=33004, count=8)
+    read.assert_awaited_once_with(unit=1, address=33004, count=8, skip_recovery_holdoff=True)
 
     if not expected:
         return
@@ -79,7 +79,7 @@ async def test_two_mppt_single_phase_detection(module: ModuleType, prefix: str, 
         expected |= module.EPS | module.DCB
     assert inverter_type == expected
     assert mock_hub.seriesnumber == serial
-    read.assert_awaited_once_with(unit=1, address=33004, count=8)
+    read.assert_awaited_once_with(unit=1, address=33004, count=8, skip_recovery_holdoff=True)
 
     if prefix != "303126":
         return
