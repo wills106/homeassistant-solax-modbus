@@ -758,12 +758,33 @@ def value_function_rtc(initval: Any, descr: Any, datadict: dict[str, Any]) -> da
 
 
 def value_function_rtc_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> datetime | None:
-    """Parse RTC value in dmy order but bytes rather than words."""
+    """Parse RTC value in [MMSS, DDHH, YYMM] order but bytes rather than words."""
     try:
         (
             rtc_minutesecond,
             rtc_dayhour,
             rtc_yearmonth,
+        ) = initval
+        initval = [
+            rtc_minutesecond % 256,
+            rtc_minutesecond >> 8,
+            rtc_dayhour % 256,
+            rtc_dayhour >> 8,
+            rtc_yearmonth % 256,
+            rtc_yearmonth >> 8,
+        ]
+        return value_function_rtc(initval, descr, datadict)
+    except Exception:
+        return None
+
+
+def value_function_rtc_ymd_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> datetime | None:
+    """Parse RTC value in [YYMM, DDHH, MMSS] order but bytes rather than words."""
+    try:
+        (
+            rtc_yearmonth,
+            rtc_dayhour,
+            rtc_minutesecond,
         ) = initval
         initval = [
             rtc_minutesecond % 256,
@@ -791,27 +812,6 @@ def value_function_rtc_ymd(initval: Any, descr: Any, datadict: dict[str, Any]) -
         ) = initval
         val = f"{rtc_days:02}/{rtc_months:02}/{rtc_years % 100:02} {rtc_hours:02}:{rtc_minutes:02}:{rtc_seconds:02}"
         return datetime.strptime(val, "%d/%m/%y %H:%M:%S")  # ok since sensor.py has been adapted
-    except Exception:
-        return None
-
-
-def value_function_rtc_ymd_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> datetime | None:
-    """Parse RTC value in ymd order but bytes rather than words."""
-    try:
-        (
-            rtc_yearmonth,
-            rtc_dayhour,
-            rtc_minutesecond,
-        ) = initval
-        initval = [
-            rtc_yearmonth >> 8,
-            rtc_yearmonth % 256,
-            rtc_dayhour >> 8,
-            rtc_dayhour % 256,
-            rtc_minutesecond >> 8,
-            rtc_minutesecond % 256,
-        ]
-        return value_function_rtc_ymd(initval, descr, datadict)
     except Exception:
         return None
 
