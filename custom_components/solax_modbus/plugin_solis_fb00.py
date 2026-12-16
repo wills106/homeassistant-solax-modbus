@@ -56,10 +56,6 @@ from custom_components.solax_modbus.const import (
     value_function_sync_rtc_ymd,
 )
 
-# from homeassistant.components.number import NumberEntityDescription
-# from homeassistant.components.select import SelectEntityDescription
-# from homeassistant.components.button import ButtonEntityDescription
-# from homeassistant.components.switch import SwitchEntityDescription
 from .pymodbus_compat import DataType, convert_from_registers
 
 _LOGGER = logging.getLogger(__name__)
@@ -114,7 +110,7 @@ ALLDEFAULT = 0  # should be equivalent to HYBRID | AC | GEN2 | GEN3 | GEN4 | X1 
 async def async_read_serialnr(hub: Any, address: int, swapbytes: bool) -> str | None:
     res = None
     try:
-        inverter_data = await hub.async_read_input_registers(unit=hub._modbus_addr, address=address, count=8)
+        inverter_data = await hub.async_read_input_registers(unit=hub._modbus_addr, address=address, count=8, skip_recovery_holdoff=True)
         if not inverter_data.isError():
             raw = convert_from_registers(inverter_data.registers[0:8], DataType.STRING, "big")  # type: ignore[attr-defined]  # Dynamic enum aliasing
             res = raw.decode("ascii", errors="ignore") if isinstance(raw, (bytes, bytearray)) else str(raw)
@@ -5366,19 +5362,21 @@ class solis_fb00_plugin(plugin_base):
         elif seriesnumber.startswith("160F5"):
             invertertype = HYBRID | X1  # Hybrid Gen5 3.6kW - 48v
         elif seriesnumber.startswith("103303"):
-            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  5kW - HV
+            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6 5kW - HV
         elif seriesnumber.startswith("103305"):
-            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  8kW - HV
+            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6 8kW - HV
         elif seriesnumber.startswith(("103306", "133306")):
-            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  10kW - HV
+            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6 10kW - HV
         elif seriesnumber.startswith("103314"):
-            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  12kW - HV
+            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6 12kW - HV
         elif seriesnumber.startswith("103315"):
-            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  15kW - HV (S6-EH3P15K-H) #2468
+            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6 15kW - HV (S6-EH3P15K-H) #2468
         elif seriesnumber.startswith("103316"):
-            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6  20kW - HV (S6-EH3P20K-H)
+            invertertype = HYBRID | X3 | MPPT4  # Hybrid Gen6 20kW - HV (S6-EH3P20K-H)
         elif seriesnumber.startswith("103330"):
-            invertertype = HYBRID | X3  # Hybrid Gen6  10kW - 48v
+            invertertype = HYBRID | X3  # Hybrid Gen6 10kW - 48v
+        elif seriesnumber.startswith("103331"):
+            invertertype = HYBRID | X3  # Hybrid Gen6 12kW - 48v (S6-EH3P12K02) #2583
         elif seriesnumber.startswith("110C"):
             invertertype = HYBRID | X3  # Hybrid Gen5 0CA2 / 0C92 10kW - HV
         elif seriesnumber.startswith("114C"):

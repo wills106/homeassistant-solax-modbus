@@ -101,7 +101,7 @@ async def async_read_serialnr(hub: Any, address: int) -> str | None:
     res = None
     inverter_data = None
     try:
-        inverter_data = await hub.async_read_input_registers(unit=hub._modbus_addr, address=address, count=8)
+        inverter_data = await hub.async_read_input_registers(unit=hub._modbus_addr, address=address, count=8, skip_recovery_holdoff=True)
         if not inverter_data.isError():
             raw = convert_from_registers(inverter_data.registers[0:8], DataType.STRING, "big")  # type: ignore[attr-defined]  # Dynamic enum aliasing
             res = raw.decode("ascii", errors="ignore") if isinstance(raw, (bytes, bytearray)) else str(raw)
