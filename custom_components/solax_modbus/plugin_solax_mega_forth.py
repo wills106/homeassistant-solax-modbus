@@ -11,6 +11,7 @@ from homeassistant.const import (
     UnitOfEnergy,
     UnitOfFrequency,
     UnitOfPower,
+    UnitOfReactivePower,
     UnitOfTemperature,
 )
 from homeassistant.helpers.entity import (  # type: ignore[attr-defined]
@@ -35,7 +36,6 @@ from custom_components.solax_modbus.const import (
     BaseModbusNumberEntityDescription,
     BaseModbusSelectEntityDescription,
     BaseModbusSensorEntityDescription,
-    UnitOfReactivePower,
     plugin_base,
 )
 

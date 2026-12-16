@@ -12,6 +12,7 @@ from homeassistant.const import (
     UnitOfEnergy,
     UnitOfFrequency,
     UnitOfPower,
+    UnitOfReactivePower,
     UnitOfTemperature,
     UnitOfTime,
 )
@@ -44,7 +45,6 @@ from custom_components.solax_modbus.const import (
     BaseModbusSelectEntityDescription,
     BaseModbusSensorEntityDescription,
     BaseModbusTimeEntityDescription,
-    UnitOfReactivePower,
     plugin_base,
     value_function_rtc_ymd,
     value_function_sofartime,

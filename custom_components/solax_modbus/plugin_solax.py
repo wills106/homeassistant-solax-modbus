@@ -15,6 +15,7 @@ from homeassistant.const import (
     UnitOfEnergy,
     UnitOfFrequency,
     UnitOfPower,
+    UnitOfReactivePower,
     UnitOfTemperature,
     UnitOfTime,
 )
@@ -59,7 +60,6 @@ from custom_components.solax_modbus.const import (
     BaseModbusSensorEntityDescription,
     BaseModbusSwitchEntityDescription,
     BaseModbusTimeEntityDescription,
-    UnitOfReactivePower,
     autorepeat_remaining,
     autorepeat_stop,
     plugin_base,

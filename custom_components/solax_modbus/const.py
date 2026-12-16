@@ -14,7 +14,6 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntityDescr
 from homeassistant.components.switch import SwitchEntityDescription
 from homeassistant.components.time import TimeEntityDescription
 from homeassistant.const import CONF_SCAN_INTERVAL, UnitOfPower
-from homeassistant.const import UnitOfReactivePower as UnitOfReactivePower  # Re-export for the inverter plugins.
 
 # ================================= Definitions for config_flow ==========================================================
 
