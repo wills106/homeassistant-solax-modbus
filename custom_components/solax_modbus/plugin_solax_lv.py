@@ -45,7 +45,7 @@ from custom_components.solax_modbus.const import (
     plugin_base,
     scale_function_clamp_positive,
     value_function_pv_power_total,
-    value_function_rtc_bytes,
+    value_function_rtc_ymd_bytes,
     value_function_sofartime,
     value_function_sync_rtc_ymd,
 )
@@ -352,7 +352,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x2280,
         register_data_type=REGISTER_WORDS,
         wordcount=3,
-        scale=value_function_rtc_bytes,
+        scale=value_function_rtc_ymd_bytes,
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_registry_enabled_default=False,
         allowedtypes=AC | HYBRID,

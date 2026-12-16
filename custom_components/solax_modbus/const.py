@@ -745,7 +745,7 @@ def value_function_rtc(initval: Any, descr: Any, datadict: dict[str, Any]) -> da
 
 
 def value_function_rtc_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> datetime | None:
-    """Parse RTC value in ymd order but bytes rather than words."""
+    """Parse RTC value in dmy order but bytes rather than words."""
     try:
         (
             rtc_minutesecond,
