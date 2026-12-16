@@ -43,7 +43,6 @@ from custom_components.solax_modbus.const import (
     BaseModbusTimeEntityDescription,
     UnitOfReactivePower,
     plugin_base,
-    scale_function_clamp_positive,
     value_function_pv_power_total,
     value_function_rtc_ymd_bytes,
     value_function_sofartime,
@@ -142,6 +141,10 @@ def validate_register_data(descr: Any, value: Any, datadict: dict[str, Any]) -> 
             soc_last_known_values[descr.key] = value
 
     return value
+
+
+def scale_function_clamp_positive_div10(initval: Any, descr: Any, datadict: dict[str, Any]) -> int | float:
+    return max(float(initval) / 10, 0)
 
 
 # ======================= end of bitmask handling code =============================================
@@ -1353,7 +1356,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x506,  # ??? Should be 508 according to excel sheet
         register_type=REG_INPUT,
         register_data_type=REGISTER_S32,
-        scale=scale_function_clamp_positive,
+        scale=scale_function_clamp_positive_div10,
         allowedtypes=HYBRID,
         icon="mdi:solar-power-variant",
     ),
