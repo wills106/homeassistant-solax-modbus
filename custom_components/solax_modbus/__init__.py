@@ -130,6 +130,7 @@ from .const import (
     PollOutcome,
     descriptor_optional_depends,
     is_inputless_computed_sensor,
+    make_unique_id,
     matches_active_when,
 )
 from .core_modbus import async_prepare_core_connection, configured_core_connection
@@ -205,8 +206,8 @@ def should_register_be_loaded(hass: HomeAssistant, hub: Any, descriptor: Any) ->
     if getattr(descriptor, "internal", False):
         _LOGGER.debug("%s: should be loaded: entity with key %s is internal, returning True.", hub.name, descriptor.key)
         return True
-    unique_id = f"{hub._name}_{descriptor.key}"
-    unique_id_alt = f"{hub._name}.{descriptor.key}"  # dont knnow why
+    unique_id = make_unique_id(hub._name, descriptor)
+    unique_id_alt = make_unique_id(hub._name, descriptor, True)
     platforms = (Platform.SENSOR, Platform.SELECT, Platform.NUMBER, Platform.SWITCH, Platform.BUTTON, Platform.TIME)
     registry = er.async_get(hass)
     entity_found = False
@@ -1182,17 +1183,18 @@ class SolaXModbusHub:
         """Track a description whose entity only exists while its active_when conditions hold."""
         self.gatedEntities.append({"descr": descr, "factory": factory, "add": add_entities, "holder": holder, "platform": platform, "entity": entity})
         if entity is None:
-            self._purge_registry_entry(platform, descr.key)
+            self._purge_registry_entry(platform, descr)
 
-    def _purge_registry_entry(self, platform: str, key: Any) -> None:
+    def _purge_registry_entry(self, platform: str, descr: Any) -> None:
         """Drop a stale registry entry so a gated-out entity disappears instead of showing as unavailable."""
         try:
+            unique_id = make_unique_id(self._name, descr)
             ent_registry = er.async_get(self._hass)
-            entity_id = ent_registry.async_get_entity_id(platform, DOMAIN, f"{self._name}_{key}")
+            entity_id = ent_registry.async_get_entity_id(platform, DOMAIN, unique_id)
             if entity_id:
                 ent_registry.async_remove(entity_id)
         except Exception as ex:
-            _LOGGER.debug("%s: cannot purge registry entry for %s: %s", self._name, key, ex)
+            _LOGGER.debug("%s: cannot purge registry entry for %s: %s", self._name, descr.key, ex)
 
     async def async_refresh_gated_entities(self) -> None:
         """Create entities whose conditions became true and remove those that became false."""
@@ -1220,7 +1222,7 @@ class SolaXModbusHub:
                     await entity.async_remove(force_remove=True)
                 except Exception as ex:
                     _LOGGER.debug("%s: cannot remove %s: %s", self._name, descr.key, ex)
-                self._purge_registry_entry(gated["platform"], descr.key)
+                self._purge_registry_entry(gated["platform"], descr)
                 _LOGGER.debug("%s: removed %s (conditions no longer met)", self._name, descr.key)
 
     def device_group_key(self, device_info: DeviceInfo) -> str:
