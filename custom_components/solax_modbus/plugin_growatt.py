@@ -4880,8 +4880,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:run",
     ),
     GrowattModbusSensorEntityDescription(
-        name="Battery Type",
-        key="battery_type",
+        name="Inverter Battery Type",
+        key="inverter_battery_type",
         register=119,
         scale={
             0: "Lead-Acid",
