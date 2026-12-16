@@ -30,6 +30,7 @@ from custom_components.solax_modbus.const import (
     DEFAULT_READ_EPS,
     DEFAULT_READ_PM,
     DEFAULT_READ_VPP,
+    MAX_PVSTRINGS,
     REG_HOLDING,
     REG_INPUT,
     REGISTER_S16,
@@ -228,7 +229,7 @@ async def async_read_serialnr(hub: Any, address: int) -> str | None:
     res = None
     inverter_data = None
     try:
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7)
+        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7, skip_recovery_holdoff=True)
         if inverter_data is not None and not inverter_data.isError():
             # Decode 7 registers (14 bytes) as string using clientless compat helper
             raw = convert_from_registers(inverter_data.registers[0:7], DataType.STRING, "big")  # type: ignore[attr-defined]  # DataType enum dynamic
@@ -2157,7 +2158,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         key="remotecontrol_trigger",
         device_group="vpp",
         register=0x7C,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         write_method=WRITE_MULTI_MODBUS,
         icon="mdi:battery-clock",
         value_function=autorepeat_function_remotecontrol_recompute,
@@ -2559,7 +2560,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         name="Active Power (Mode 1)",
         key="remotecontrol_active_power",
         device_group="vpp",
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         native_min_value=-30000,
         native_max_value=30000,
         native_step=1,
@@ -2577,7 +2578,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         key="remotecontrol_reactive_power",
         device_group="vpp",
         register_data_type=REGISTER_S32,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         native_min_value=-4000,
         native_max_value=4000,
         native_step=1,
@@ -2593,7 +2594,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         key="remotecontrol_duration",
         device_group="vpp",
         register_data_type=REGISTER_U16,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         icon="mdi:home-clock",
         initvalue=20,  # seconds
         native_min_value=0,
@@ -3537,7 +3538,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         # min_exceptions_minus=MAX_EXPORT,  # negative
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3555,7 +3556,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3573,7 +3574,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3589,7 +3590,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=PERCENTAGE,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3607,7 +3608,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3627,7 +3628,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3645,7 +3646,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3663,7 +3664,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3681,7 +3682,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=15000,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3699,7 +3700,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         initvalue=0,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3717,7 +3718,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3734,7 +3735,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=PERCENTAGE,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3752,7 +3753,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_unit_of_measurement=UnitOfTime.SECONDS,
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         suggested_display_precision=0,
     ),
     #####
@@ -4187,7 +4188,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
             # 2: "Enabled Quantity Control",
             # 3: "Enabled SOC Target Control",
         },
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | VPP,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         initvalue=0,  # Disabled
         icon="mdi:transmission-tower",
     ),
@@ -7945,8 +7946,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
-        name="PV Power Total",
-        key="pv_power_total",
+        name="PV Power Raw Total",
+        key="pv_power_raw_total",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -10819,35 +10820,10 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        allowedtypes=HYBRID | GEN | GEN2 | GEN3,
+        allowedtypes=HYBRID,
         blacklist=["PRI"],  # X1-FIT has no DC PV input
-        depends_on=[
-            "pv_power_1",
-            "pv_power_2",
-            "pv_power_3",
-            "pv_power_4",
-            "pv_power_5",
-            "pv_power_6",
-        ],
-        icon="mdi:solar-power-variant",
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="PV Power Total",
-        key="pv_power_total",
-        value_function=value_function_pv_power_total,
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        modbus_max=99,
-        allowedtypes=HYBRID | GEN4 | GEN5 | GEN6,
-        depends_on=[
-            "pv_power_1",
-            "pv_power_2",
-            "pv_power_3",
-            "pv_power_4",
-            "pv_power_5",
-            "pv_power_6",
-        ],
+        depends_on=[f"pv_power_{index}" for index in range(1, MAX_PVSTRINGS + 1)],
+        optional_depends_on=["pv_power_raw_total"],
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
@@ -12941,7 +12917,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         allowedtypes=MIC,
-        depends_on=[f"pv_power_{index}" for index in range(1, 11)],
+        depends_on=[f"pv_power_{index}" for index in range(1, MAX_PVSTRINGS + 1)],
         icon="mdi:solar-power-variant",
     ),
     SolaXModbusSensorEntityDescription(
