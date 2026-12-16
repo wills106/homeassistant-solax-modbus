@@ -8,11 +8,13 @@ from custom_components.solax_modbus.const import (
     value_function_battery_input,
     value_function_battery_output,
     value_function_firmware,
-    value_function_gen4time,
     value_function_grid_export,
     value_function_grid_import,
     value_function_pv_power_total,
     value_function_rtc,
+    value_function_time_hhmm,
+    value_function_time_mmhh,
+    value_function_time_words,
 )
 
 
@@ -98,17 +100,22 @@ def test_value_function_rtc() -> None:
     assert value_function_rtc(initval_invalid, None, {}) is None
 
 
-def test_value_function_gen4time() -> None:
-    # Format: high byte = minutes, low byte = hours? No, code says:
-    # h = initval % 256
-    # m = initval >> 8
-    # So low byte is hours, high byte is minutes
-
-    # Test 14:30
-    # hours = 14 (0x0E), minutes = 30 (0x1E)
-    # val = (30 << 8) + 14 = 7680 + 14 = 7694
+def test_value_function_time_mmhh() -> None:
+    # Format: high byte = minutes, low byte = hours
     val = (30 << 8) + 14
-    assert value_function_gen4time(val, None, {}) == "14:30"
+    assert value_function_time_mmhh(val, None, {}) == "14:30"
+
+
+def test_value_function_time_hhmm() -> None:
+    # Format: high byte = hours, low byte = minutes
+    val = (14 << 8) + 30
+    assert value_function_time_hhmm(val, None, {}) == "14:30"
+
+
+def test_value_function_time_words() -> None:
+    # Format: [high word, low word] = [hours, minutes]
+    val = [14, 30]
+    assert value_function_time_words(val, None, {}) == "14:30"
 
 
 def test_value_function_firmware() -> None:

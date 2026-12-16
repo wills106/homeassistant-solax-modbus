@@ -779,15 +779,22 @@ def value_function_rtc_ymd(initval: Any, descr: Any, datadict: dict[str, Any]) -
         return None
 
 
-def value_function_gen4time(initval: Any, descr: Any, datadict: dict[str, Any]) -> str:
-    """Parse Gen4 time format."""
+def value_function_time_hhmm(initval: Any, descr: Any, datadict: dict[str, Any]) -> str:
+    """Parse single-word HHMM time format."""
+    m = initval % 256
+    h = initval >> 8
+    return f"{h:02d}:{m:02d}"
+
+
+def value_function_time_mmhh(initval: Any, descr: Any, datadict: dict[str, Any]) -> str:
+    """Parse single-word MMHH time format."""
     h = initval % 256
     m = initval >> 8
     return f"{h:02d}:{m:02d}"
 
 
-def value_function_gen23time(initval: Any, descr: Any, datadict: dict[str, Any]) -> str:
-    """Parse Gen2/3 time format."""
+def value_function_time_words(initval: Any, descr: Any, datadict: dict[str, Any]) -> str:
+    """Parse multi-word [HH, MM] time format."""
     (
         h,
         m,
@@ -804,13 +811,6 @@ def value_function_separate_registers_time(initval: Any, descr: Any, datadict: d
         return f"{h:02d}:{m:02d}"
     # Fallback for single value (shouldn't happen with proper sensor config)
     return "00:00"
-
-
-def value_function_sofartime(initval: Any, descr: Any, datadict: dict[str, Any]) -> str:
-    """Parse Sofar time format."""
-    m = initval % 256
-    h = initval >> 8
-    return f"{h:02d}:{m:02d}"
 
 
 def value_function_firmware(initval: Any, descr: Any, datadict: dict[str, Any]) -> str:
