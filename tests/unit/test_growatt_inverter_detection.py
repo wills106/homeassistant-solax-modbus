@@ -24,7 +24,7 @@ class GrowattHub:
         self.responses = responses
         self.read_addresses: list[int] = []
 
-    async def async_read_holding_registers(self, unit: int, address: int, count: int) -> GrowattResponse:
+    async def async_read_holding_registers(self, unit: int, address: int, count: int, **kwargs: Any) -> GrowattResponse:
         assert unit == self._modbus_addr
         if count == 1:
             # VPP protocol version probe (register 30099): answer 0, i.e. no VPP support.

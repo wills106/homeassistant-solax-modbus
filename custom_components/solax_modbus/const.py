@@ -154,6 +154,7 @@ class PollOutcome(StrEnum):
 class BaseModbusSensorEntityDescription(SensorEntityDescription):
     """Base class for modbus sensor declarations."""
 
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     active_when: dict[str, tuple[Any, ...]] | None = None  # {sensor_key: allowed values}; entity is unavailable unless every polled key matches
@@ -250,6 +251,7 @@ def is_inputless_computed_sensor(description: Any) -> bool:
 class BaseModbusButtonEntityDescription(ButtonEntityDescription):
     """Base class for modbus button declarations."""
 
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     modbus_min: int | None = None  # Minimum protocol version as reported by register 0x82 (e.g. 100 for V001.00); not the document revision.
@@ -272,6 +274,7 @@ class BaseModbusButtonEntityDescription(ButtonEntityDescription):
 class BaseModbusSelectEntityDescription(SelectEntityDescription):
     """Base class for modbus select declarations."""
 
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     active_when: dict[str, tuple[Any, ...]] | None = None  # {sensor_key: allowed values}; entity is unavailable unless every polled key matches
@@ -300,6 +303,7 @@ class BaseModbusSelectEntityDescription(SelectEntityDescription):
 class BaseModbusSwitchEntityDescription(SwitchEntityDescription):
     """Base class for modbus switch declarations."""
 
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     active_when: dict[str, tuple[Any, ...]] | None = None  # {sensor_key: allowed values}; entity is unavailable unless every polled key matches
@@ -321,6 +325,7 @@ class BaseModbusSwitchEntityDescription(SwitchEntityDescription):
 class BaseModbusTimeEntityDescription(TimeEntityDescription):
     """Base class for modbus time declarations."""
 
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     active_when: dict[str, tuple[Any, ...]] | None = None  # {sensor_key: allowed values}; entity is unavailable unless every polled key matches
@@ -352,8 +357,7 @@ class BaseModbusTimeEntityDescription(TimeEntityDescription):
 class BaseModbusNumberEntityDescription(NumberEntityDescription):
     """Base class for modbus number declarations."""
 
-    unique_id_key: str | None = None  # optional stable identity when the data key differs
-
+    unique_id_key: str | None = None  # optional stable key name used in unique ID in case the main key ever needs to be changed
     allowedtypes: int = 0  # overload with ALLDEFAULT from plugin
     device_group: str | None = None  # assign the entity to a named sub-device instead of the main inverter device
     active_when: dict[str, tuple[Any, ...]] | None = None  # {sensor_key: allowed values}; entity is unavailable unless every polled key matches
@@ -381,6 +385,14 @@ class BaseModbusNumberEntityDescription(NumberEntityDescription):
     suggested_display_precision: int | None = None
     # Optional transactional writer: (hub, unit, description, raw value). Must raise on failure.
     async_write_function: Callable[[Any, int, Any, int | float], Awaitable[None]] | None = None
+
+
+def make_unique_id(hub_name: str, descriptor: Any, legacy: bool = False) -> str:
+    """Returns the expected unique id for a given descriptor"""
+    identity_key = descriptor.unique_id_key or descriptor.key
+    if legacy:
+        f"{hub_name}.{identity_key}"
+    return f"{hub_name}_{identity_key}"
 
 
 def modbus_protocol_version(hub: Any) -> int:
@@ -558,9 +570,15 @@ def value_str_default(val: Any, default: str) -> str:
 
 def value_function_pv_power_total(initval: Any, descr: Any, datadict: dict[str, Any]) -> int | float:
     """Calculate total PV power from all strings."""
-    # changed: for performance reasons, we should not iterate over the entire datadict every polling cycle (contains hundreds ...)
-    total: int | float = 0
+    # If we have a raw total register, try that first, looking for a non-zero value.
+    total: int | float = datadict.get("pv_power_raw_total", 0)
+    if total:
+        return int(total)
+    # Otherwise sum individuals for cases where there is no raw total, or the total register
+    # is unreliable (returns 0 always). This will also happen if raw total does actually work
+    # but there is currently no PV, in which case individuals should sum to zero anyway.
     i = 1
+    total = 0
     while i <= MAX_PVSTRINGS:
         v = datadict.get(f"pv_power_{i}", None)
         if v is None:
