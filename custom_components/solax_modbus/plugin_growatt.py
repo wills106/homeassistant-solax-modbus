@@ -999,7 +999,7 @@ NUMBER_TYPES = [
     ),
     GrowattModbusNumberEntityDescription(
         # Persistent value, only used when 30410 is enabled
-        name="VPP AC Charge Max Power",
+        name="AC Charge Max Power",
         key="vpp_ac_charge_max_power",
         register=30215,
         register_data_type=REGISTER_U16,
