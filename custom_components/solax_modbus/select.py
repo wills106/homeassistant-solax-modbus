@@ -5,7 +5,7 @@ from typing import Any
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_NAME, UnitOfPower
+from homeassistant.const import CONF_NAME, PERCENTAGE, UnitOfPower
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -285,6 +285,8 @@ class SolaXModbusExternalSourceSelect(SolaXModbusSelect):
         unit = entry.unit_of_measurement
         if unit is None:
             return False
+        elif unit == PERCENTAGE == target_unit:
+            return True
         try:
             PowerConverter.convert(1.0, unit, target_unit)
             return True

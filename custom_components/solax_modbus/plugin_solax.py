@@ -3,7 +3,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from time import time
-from typing import Any
+from typing import Any, Literal
 
 from homeassistant.components.number import NumberDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
@@ -13997,7 +13997,7 @@ ENERGY_DASHBOARD_MAPPING = EnergyDashboardMapping(
     ],
 )
 
-EXTERNAL_SOURCE_TYPES: dict[str, UnitOfPower | None] = {
+EXTERNAL_SOURCE_TYPES: dict[str, UnitOfPower | Literal["%"] | None] = {
     "house_load": UnitOfPower.WATT,
     "measured_power": UnitOfPower.WATT,
     "generator_power": UnitOfPower.WATT,

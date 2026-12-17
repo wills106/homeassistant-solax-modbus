@@ -1,7 +1,7 @@
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from homeassistant.components.number import NumberDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
@@ -827,6 +827,17 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
         dynamic_device_class=SensorDeviceClass.POWER,
         entity_category=EntityCategory.CONFIG,
         icon="mdi:home-lightning-bolt-outline",
+        allowedtypes=AC | HYBRID,
+    ),
+    SolaxModbusSelectEntityDescription(
+        name="External Battery Capacity Source",
+        key="external_battery_capacity_source",
+        write_method=WRITE_DATA_LOCAL,
+        initvalue=None,
+        dynamic_options=True,
+        dynamic_device_class=SensorDeviceClass.BATTERY,
+        entity_category=EntityCategory.CONFIG,
+        icon="mdi:battery-sync",
         allowedtypes=AC | HYBRID,
     ),
     ###
@@ -2483,6 +2494,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,
         value_function=value_function_battery_capacity,
+        external_override="external_battery_capacity",
         depends_on=["bms_comm_state"],
         optional_depends_on=["battery_capacity_raw", "bms_soc_solaxlv", "bms_soc_scli"],
         allowedtypes=AC | HYBRID,
@@ -2834,9 +2846,10 @@ ENERGY_DASHBOARD_MAPPING = EnergyDashboardMapping(
     ],
 )
 
-EXTERNAL_SOURCE_TYPES: dict[str, UnitOfPower | None] = {
+EXTERNAL_SOURCE_TYPES: dict[str, UnitOfPower | Literal["%"] | None] = {
     "house_load": UnitOfPower.WATT,
     "measured_power": UnitOfPower.WATT,
+    "battery_capacity": PERCENTAGE,
 }
 
 plugin_instance = solax_lv_plugin(
