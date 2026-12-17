@@ -1019,7 +1019,7 @@ NUMBER_TYPES = [
     ),
     GrowattModbusNumberEntityDescription(
         # Non persistent value to limit EEPROM writes, only used when 30410 is enabled. Lowest value of 30215 and 20316 is taken.
-        name="VPP AC Charge Max Power 2",
+        name="AC Charge Max Power 2",
         key="vpp_ac_charge_max_power_2",
         register=30216,
         register_data_type=REGISTER_U16,
