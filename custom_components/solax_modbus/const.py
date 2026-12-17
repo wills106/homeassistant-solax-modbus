@@ -3,7 +3,7 @@ import pathlib
 from collections.abc import Awaitable, Callable, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any, Self
 
@@ -751,8 +751,7 @@ def value_function_rtc(initval: Any, descr: Any, datadict: dict[str, Any]) -> da
             rtc_hours,
             rtc_minutes,
             rtc_seconds,
-            tzinfo=datetime.now().astimezone().tzinfo,
-        )
+        ).astimezone(UTC)
     except Exception:
         return None
 
@@ -810,8 +809,14 @@ def value_function_rtc_ymd(initval: Any, descr: Any, datadict: dict[str, Any]) -
             rtc_minutes,
             rtc_seconds,
         ) = initval
-        val = f"{rtc_days:02}/{rtc_months:02}/{rtc_years % 100:02} {rtc_hours:02}:{rtc_minutes:02}:{rtc_seconds:02}"
-        return datetime.strptime(val, "%d/%m/%y %H:%M:%S")  # ok since sensor.py has been adapted
+        return datetime(
+            2000 + rtc_years % 100,
+            rtc_months,
+            rtc_days,
+            rtc_hours,
+            rtc_minutes,
+            rtc_seconds,
+        ).astimezone(UTC)
     except Exception:
         return None
 
