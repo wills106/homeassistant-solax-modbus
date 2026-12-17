@@ -1,3 +1,4 @@
+import numbers
 from typing import Any
 
 import pytest
@@ -23,7 +24,15 @@ class MockHub:
         self.name = name
         self._modbus_addr = modbus_addr
         self.seriesnumber: str | None = None
+        self.inverterPowerKw: Any = 0.0
         self._read_side_effects: dict[tuple[int, int, int], MockModbusResponse] = {}  # Map (unit, address, count) -> MockModbusResponse
+
+    @property
+    def powerlimit(self) -> int | None:
+        """Get the hub configured inverter power limit in Watts"""
+        if not isinstance(self.inverterPowerKw, numbers.Real):
+            return None
+        return int(float(self.inverterPowerKw) * 1000)
 
     def configure_read(self, unit: int, address: int, count: int, response: MockModbusResponse) -> None:
         """Configure a specific response for a read operation."""
