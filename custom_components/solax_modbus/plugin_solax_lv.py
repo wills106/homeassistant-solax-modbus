@@ -461,9 +461,9 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
             0xEB: "Volta",
             0xEC: "Lemoen",
             0xEE: "Lanni",
+            0x81: "SC_Li",
             0x82: "Soluna",
             # 0x??: "Cyclone",
-            # 0x??: "SC-Li",
             # 0x??: "HuaWei",
         },
         entity_registry_enabled_default=False,
@@ -942,6 +942,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scan_group=SCAN_GROUP_DEFAULT,
         register_type=REG_INPUT,
         scale={
+            0: "No Fault",
             1: "Isolation Fault",
             2: "Meter Fault",
             3: "REMOTE_TURN_OFF",
