@@ -652,31 +652,11 @@ def value_function_inverter_module(initval: int, descr: Any, datadict: dict[str,
     return ("".join(f"{letter}{digit}" for letter, digit in zip("ABDTPUMS", hexStr, strict=False))).upper()
 
 
-def value_function_pv_power_1(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
-    voltage = datadict.get("pv_voltage_1_vpp")
-    current = datadict.get("pv_current_1_vpp")
-    if voltage is None or current is None:
-        return None
-    try:
-        return round(float(voltage) * float(current), 0)
-    except (ValueError, TypeError):
-        return None
-
-
-def value_function_pv_power_2(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
-    voltage = datadict.get("pv_voltage_2_vpp")
-    current = datadict.get("pv_current_2_vpp")
-    if voltage is None or current is None:
-        return None
-    try:
-        return round(float(voltage) * float(current), 0)
-    except (ValueError, TypeError):
-        return None
-
-
-def value_function_pv_power_3(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
-    voltage = datadict.get("pv_voltage_3_vpp")
-    current = datadict.get("pv_current_3_vpp")
+def value_function_pv_power_vpp(initval: int, descr: Any, datadict: dict[str, Any]) -> float | None:
+    """Calculate VPP PV string power from the voltage and current of the same string."""
+    suffix = descr.key[-6:]  # e.g. "_1_vpp" from "pv_power_1_vpp"
+    voltage = datadict.get(f"pv_voltage{suffix}")
+    current = datadict.get(f"pv_current{suffix}")
     if voltage is None or current is None:
         return None
     try:
@@ -2323,10 +2303,10 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        value_function=value_function_pv_power_1,
+        value_function=value_function_pv_power_vpp,
         depends_on=[
-            "pv_current_1",
-            "pv_voltage_1",
+            "pv_current_1_vpp",
+            "pv_voltage_1_vpp",
         ],
         scan_group=SCAN_GROUP_FAST,
         device_group="vpp",
@@ -2339,10 +2319,10 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        value_function=value_function_pv_power_2,
+        value_function=value_function_pv_power_vpp,
         depends_on=[
-            "pv_current_2",
-            "pv_voltage_2",
+            "pv_current_2_vpp",
+            "pv_voltage_2_vpp",
         ],
         scan_group=SCAN_GROUP_FAST,
         device_group="vpp",
@@ -2355,10 +2335,10 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        value_function=value_function_pv_power_3,
+        value_function=value_function_pv_power_vpp,
         depends_on=[
-            "pv_current_3",
-            "pv_voltage_3",
+            "pv_current_3_vpp",
+            "pv_voltage_3_vpp",
         ],
         scan_group=SCAN_GROUP_FAST,
         device_group="vpp",
@@ -10290,7 +10270,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         },
         register_type=REG_INPUT,
         device_group="vpp",
-        allowedtypes=ALL_GEN_GROUP, # to be checked,
+        allowedtypes=ALL_GEN_GROUP,  # to be checked,
         icon="mdi:run",
     ),
     GrowattModbusSensorEntityDescription(
