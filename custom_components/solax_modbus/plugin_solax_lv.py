@@ -41,8 +41,8 @@ from custom_components.solax_modbus.const import (
     BaseModbusSwitchEntityDescription,
     BaseModbusTimeEntityDescription,
     plugin_base,
-    value_function_gen4time,
     value_function_pv_power_total,
+    value_function_time_hhmm,
     value_str_default,
 )
 
@@ -179,7 +179,7 @@ async def async_read_serialnr(hub: Any, address: int) -> str | None:
     res = None
     inverter_data = None
     try:
-        inverter_data = await hub.async_read_input_registers(unit=hub._modbus_addr, address=address, count=7)
+        inverter_data = await hub.async_read_input_registers(unit=hub._modbus_addr, address=address, count=7, skip_recovery_holdoff=True)
         if inverter_data is not None and not inverter_data.isError():
             # Decode 7 registers (14 bytes) as string using clientless compat helper
             raw = convert_from_registers(inverter_data.registers[0:7], DataType.STRING, "big")  # type: ignore[attr-defined]  # DataType enum dynamic
@@ -636,7 +636,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="charge_1_start",
         register=0x2580,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
@@ -644,7 +644,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Charge 1 Stop",
         key="charge_1_stop",
         register=0x2581,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
@@ -652,7 +652,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Discharge 1 Start",
         key="discharge_1_start",
         register=0x2582,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
@@ -660,7 +660,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Discharge 1 Stop",
         key="discharge_1_stop",
         register=0x2583,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
@@ -668,7 +668,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Charge 2 Start",
         key="charge_2_start",
         register=0x2584,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
@@ -676,7 +676,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Charge 2 Stop",
         key="charge_2_stop",
         register=0x2585,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
@@ -684,7 +684,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Discharge 2 Start",
         key="discharge_2_start",
         register=0x2586,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
@@ -692,7 +692,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Discharge 2 Stop",
         key="discharge_2_stop",
         register=0x2587,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
@@ -700,7 +700,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Charge 3 Start",
         key="charge_3_start",
         register=0x2580,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
@@ -708,7 +708,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Charge 3 Stop",
         key="charge_3_stop",
         register=0x2581,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
@@ -716,7 +716,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Discharge 3 Start",
         key="discharge_3_start",
         register=0x2582,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),
@@ -724,7 +724,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Discharge 3 Stop",
         key="discharge_3_stop",
         register=0x2583,
-        scale=value_function_gen4time,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID | GEN2,
         internal=True,
     ),

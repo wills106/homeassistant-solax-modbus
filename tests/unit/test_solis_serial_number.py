@@ -20,7 +20,7 @@ async def test_failed_serial_read_has_no_traceback(
     with patch.object(mock_hub, "async_read_input_registers", read):
         assert await async_read_serialnr(mock_hub, 33004, swapbytes=False) is None
 
-    read.assert_awaited_once_with(unit=1, address=33004, count=8)
+    read.assert_awaited_once_with(unit=1, address=33004, count=8, skip_recovery_holdoff=True)
     assert mock_hub.seriesnumber == previous_serial
     assert "reading serial number from address 0x80ec failed" in caplog.text
     assert not any(record.exc_info for record in caplog.records)
