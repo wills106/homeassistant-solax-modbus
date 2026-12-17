@@ -23,6 +23,7 @@ from .const import (
     WRITE_SINGLE_MODBUS,
     BaseModbusSelectEntityDescription,
     autorepeat_set,
+    make_unique_id,
     matches_active_when,
     matches_modbus_protocol,
 )
@@ -121,7 +122,7 @@ class SolaXModbusSelect(SelectEntity):
         self._hub = hub
         self._modbus_addr = modbus_addr
         self._attr_device_info = device_info
-        # self.entity_id = "select." + platform_name + "_" + select_info.key
+        self._attr_unique_id = make_unique_id(platform_name, select_info)
         self._name = select_info.name
         self._key = select_info.key
         self._register = select_info.register
@@ -197,10 +198,6 @@ class SolaXModbusSelect(SelectEntity):
     def should_poll(self) -> bool:
         """Data is delivered by the hub"""
         return False
-
-    @property
-    def unique_id(self) -> str | None:
-        return f"{self._platform_name}_{self._key}"
 
     async def async_select_option(self, option: str) -> None:
         """Change the select option."""
