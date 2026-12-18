@@ -1014,7 +1014,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
             # 0x??: "Cyclone",
             # 0x??: "HuaWei",
         },
-        entity_registry_enabled_default=False,
         allowedtypes=AC | HYBRID,
         icon="mdi:dip-switch",
     ),
