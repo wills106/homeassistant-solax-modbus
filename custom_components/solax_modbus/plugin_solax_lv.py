@@ -48,7 +48,7 @@ from custom_components.solax_modbus.const import (
     value_function_pv_power_total,
     value_function_rtc_ymd_bytes,
     value_function_sofartime,
-    value_function_sync_rtc_ymd,
+    value_function_sync_rtc_ymd_bytes,
 )
 
 from .pymodbus_compat import DataType, convert_from_registers
@@ -312,7 +312,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         allowedtypes=AC | HYBRID,
         write_method=WRITE_MULTI_MODBUS,
         icon="mdi:home-clock",
-        value_function=value_function_sync_rtc_ymd,
+        value_function=value_function_sync_rtc_ymd_bytes,
     ),
 ]
 

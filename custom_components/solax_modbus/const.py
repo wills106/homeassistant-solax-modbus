@@ -756,8 +756,69 @@ def value_function_rtc(initval: Any, descr: Any, datadict: dict[str, Any]) -> da
         return None
 
 
+def value_function_rtc_ymd(initval: Any, descr: Any, datadict: dict[str, Any]) -> datetime | None:
+    """Parse RTC value in ymd order."""
+    try:
+        (
+            rtc_years,
+            rtc_months,
+            rtc_days,
+            rtc_hours,
+            rtc_minutes,
+            rtc_seconds,
+        ) = initval
+        return datetime(
+            2000 + rtc_years % 100,
+            rtc_months,
+            rtc_days,
+            rtc_hours,
+            rtc_minutes,
+            rtc_seconds,
+        ).astimezone(UTC)
+    except Exception:
+        return None
+
+
+def value_function_sync_rtc_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> list[tuple[str, int]]:
+    """Generate RTC sync values in [MMSS, DDHH, YYMM] order with packed bytes."""
+    now = datetime.now()
+    return [
+        (
+            REGISTER_U16,
+            (now.minute << 8) + (now.second % 256),
+        ),
+        (
+            REGISTER_U16,
+            (now.day << 8) + (now.hour % 256),
+        ),
+        (
+            REGISTER_U16,
+            ((now.year % 100) << 8) + (now.month % 256),
+        ),
+    ]
+
+
+def value_function_sync_rtc_ymd_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> list[tuple[str, int]]:
+    """Generate RTC sync values in [YYMM, DDHH, MMSS] order with packed bytes."""
+    now = datetime.now()
+    return [
+        (
+            REGISTER_U16,
+            ((now.year % 100) << 8) + (now.month % 256),
+        ),
+        (
+            REGISTER_U16,
+            (now.day << 8) + (now.hour % 256),
+        ),
+        (
+            REGISTER_U16,
+            (now.minute << 8) + (now.second % 256),
+        ),
+    ]
+
+
 def value_function_rtc_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> datetime | None:
-    """Parse RTC value in [MMSS, DDHH, YYMM] order but bytes rather than words."""
+    """Parse RTC value in [MMSS, DDHH, YYMM] order with packed bytes."""
     try:
         (
             rtc_minutesecond,
@@ -778,7 +839,7 @@ def value_function_rtc_bytes(initval: Any, descr: Any, datadict: dict[str, Any])
 
 
 def value_function_rtc_ymd_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> datetime | None:
-    """Parse RTC value in [YYMM, DDHH, MMSS] order but bytes rather than words."""
+    """Parse RTC value in [YYMM, DDHH, MMSS] order with packed bytes."""
     try:
         (
             rtc_yearmonth,
@@ -794,29 +855,6 @@ def value_function_rtc_ymd_bytes(initval: Any, descr: Any, datadict: dict[str, A
             rtc_yearmonth >> 8,
         ]
         return value_function_rtc(initval, descr, datadict)
-    except Exception:
-        return None
-
-
-def value_function_rtc_ymd(initval: Any, descr: Any, datadict: dict[str, Any]) -> datetime | None:
-    """Parse RTC value in ymd order."""
-    try:
-        (
-            rtc_years,
-            rtc_months,
-            rtc_days,
-            rtc_hours,
-            rtc_minutes,
-            rtc_seconds,
-        ) = initval
-        return datetime(
-            2000 + rtc_years % 100,
-            rtc_months,
-            rtc_days,
-            rtc_hours,
-            rtc_minutes,
-            rtc_seconds,
-        ).astimezone(UTC)
     except Exception:
         return None
 
