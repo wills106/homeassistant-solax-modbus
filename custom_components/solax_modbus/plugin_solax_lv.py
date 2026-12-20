@@ -120,7 +120,7 @@ def _validation_cache(datadict: dict[str, Any], key: str) -> dict[str, Any]:
 def validate_register_data(descr: Any, value: Any, datadict: dict[str, Any]) -> Any:
     """Validate register values for corruption.
 
-    - PM U32 sensors: detect 0xFFFFFF00 overflow pattern and use last known value.
+    - software_version: remove prefix
     - battery_capacity: treat zero SoC as invalid and use last known value.
     """
     soc_last_known_values = _validation_cache(datadict, "soc_last_known_values")
@@ -141,6 +141,8 @@ def validate_register_data(descr: Any, value: Any, datadict: dict[str, Any]) -> 
 
         if soc_value is not None and soc_value > 0:
             soc_last_known_values[descr.key] = value
+    elif descr.key == "software_version":
+        value = str(value).replace("LVESS_", "")
 
     return value
 
