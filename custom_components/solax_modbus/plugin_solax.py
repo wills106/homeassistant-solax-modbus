@@ -3946,7 +3946,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp_gen3,
-        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3966,7 +3966,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp_gen3,
-        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3986,7 +3986,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp_gen3,
-        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -4006,7 +4006,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp_gen3,
-        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -4026,7 +4026,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp_gen3,
-        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -4046,7 +4046,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp_gen3,
-        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
