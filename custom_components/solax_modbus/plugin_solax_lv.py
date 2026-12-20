@@ -2267,19 +2267,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         allowedtypes=AC | HYBRID | GEN,
     ),
     SolaXModbusSensorEntityDescription(
-        name="PV Power Raw Total",
-        key="pv_power_raw_total",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        register=0x506,  # ??? Should be 508 according to excel sheet
-        register_type=REG_INPUT,
-        register_data_type=REGISTER_S32,
-        scale=scale_function_clamp_positive_div10,
-        allowedtypes=HYBRID,
-        icon="mdi:solar-power-variant",
-    ),
-    SolaXModbusSensorEntityDescription(
         name="Measured Power",
         key="meter_measured_power",
         native_unit_of_measurement=UnitOfPower.WATT,
