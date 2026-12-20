@@ -631,7 +631,7 @@ async def _async_write_direct_vpp(
                 valid_mode = False
             if not valid_mode:
                 raise HomeAssistantError(
-                    f"Cannot read the active SolaX VPP mode ({readback_type} register {readback_address}); no VPP command was sent"
+                    f"Cannot read the active SolaX VPP mode ({readback_type} register 0x{readback_address:02X}); no VPP command was sent"
                 )
             mode = int(response.registers[0])
         else:

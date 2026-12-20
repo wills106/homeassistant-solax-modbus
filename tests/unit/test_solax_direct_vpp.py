@@ -29,9 +29,25 @@ from custom_components.solax_modbus.plugin_solax import (
     _build_direct_vpp_command,
     _build_direct_vpp_command_gen3,
     async_write_direct_vpp,
+    async_write_direct_vpp_gen3,
 )
 from custom_components.solax_modbus.select import SolaXModbusSelect
 from tests.unit.test_write_pipeline import make_hub
+
+
+def get_vpp_readback_register_type(hub: Any, gen3: bool = False) -> Any:
+    if gen3:
+        return hub.async_read_holding_registers
+    else:
+        return hub.async_read_input_registers
+
+
+def assert_readback_register_for_vpp_awaited(hub: Any, gen3: bool = False) -> None:
+    if gen3:
+        address = 0xA6
+    else:
+        address = 0x100
+    get_vpp_readback_register_type(hub, gen3).assert_awaited_once_with(unit=1, address=address, count=1)
 
 
 def build_direct_vpp_command(mode: int, data: dict[str, Any], allow_defaults: bool = True, gen3: bool = False) -> tuple[int, list[tuple[str, int]]]:
@@ -56,6 +72,12 @@ def parameters() -> dict[str, Any]:
         "remote_control_target_set_type_direct": "Update",
         "remotecontrol_active_power_direct": -5000,
         "remotecontrol_reactive_power_direct": -200,
+        "remotecontrol_active_power_l1_direct": -4000,
+        "remotecontrol_reactive_power_l1_direct": -400,
+        "remotecontrol_active_power_l2_direct": -3000,
+        "remotecontrol_reactive_power_l2_direct": 100,
+        "remotecontrol_active_power_l3_direct": 1000,
+        "remotecontrol_reactive_power_l3_direct": 0,
         "remotecontrol_duration_direct": 300,
         "remotecontrol_target_soc_direct": 30,
         "remotecontrol_target_energy_direct": 9000,
@@ -76,18 +98,19 @@ def parameters() -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("gen3", "mode", "expected"),
     [
-        (False, 1, [1, 2, 0xEC78, 0xFFFF, 0xFF38, 0xFFFF, 300, 0, 0, 0, 0, 0, 600]),
-        (False, 2, [2, 2, 0, 0, 0, 0, 0, 0, 9000, 0, 0xF060, 0xFFFF, 600]),
-        (False, 3, [3, 2, 0, 0, 0, 0, 0, 30, 0, 0, 0xF060, 0xFFFF, 600]),
-        (False, 4, [4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 600, 0xFC18, 0xFFFF]),
-        (False, 5, [5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 600, 0, 0]),
-        (False, 6, [6, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 600, 0, 0]),
-        (False, 7, [7, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 600, 0, 0]),
-        (True, 1, [1, 0xEC78, 0xFFFF, 0xFF38, 0xFFFF]),
+        (False, 1, (0x7C, [1, 2, 0xEC78, 0xFFFF, 0xFF38, 0xFFFF, 300, 0, 0, 0, 0, 0, 600])),
+        (False, 2, (0x7C, [2, 2, 0, 0, 0, 0, 0, 0, 9000, 0, 0xF060, 0xFFFF, 600])),
+        (False, 3, (0x7C, [3, 2, 0, 0, 0, 0, 0, 30, 0, 0, 0xF060, 0xFFFF, 600])),
+        (False, 4, (0x7C, [4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 600, 0xFC18, 0xFFFF])),
+        (False, 5, (0x7C, [5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 600, 0, 0])),
+        (False, 6, (0x7C, [6, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 600, 0, 0])),
+        (False, 7, (0x7C, [7, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 600, 0, 0])),
+        (True, 1, (0x7C, [1, 0xEC78, 0xFFFF, 0xFF38, 0xFFFF])),
+        (True, 2, (0x81, [2, 0xF060, 0xF448, 0x3E8, 0xFE70, 0x64, 0])),
     ],
 )
-def test_legacy_modes_write_complete_zero_padded_block(gen3: bool, mode: int, expected: list[int], parameters: dict[str, Any]) -> None:
-    assert encode_command(mode, parameters, gen3) == (0x7C, expected)
+def test_legacy_modes_write_complete_zero_padded_block(gen3: bool, mode: int, expected: tuple[int, list[int]], parameters: dict[str, Any]) -> None:
+    assert encode_command(mode, parameters, gen3) == expected
 
 
 def test_individual_mode8_write_separate_complete_block(parameters: dict[str, Any]) -> None:
@@ -161,6 +184,7 @@ def make_direct_hub(data: dict[str, Any], mode: int = 0) -> Any:
     hub.async_write_registers_single = AsyncMock()
     hub.async_write_register = AsyncMock()
     hub.async_read_input_registers = AsyncMock(return_value=SimpleNamespace(isError=lambda: False, registers=[mode]))
+    hub.async_read_holding_registers = AsyncMock(return_value=SimpleNamespace(isError=lambda: False, registers=[mode]))
     hub.async_refresh_gated_entities = AsyncMock()
     return hub
 
@@ -244,8 +268,8 @@ async def test_missing_required_parameter_prevents_any_write() -> None:
 def test_all_direct_parameters_use_transactional_writer_and_persistence(gen3: bool, key: str) -> None:
     descriptions: list[BaseModbusNumberEntityDescription | BaseModbusSelectEntityDescription] = list(NUMBER_TYPES)
     descriptions.extend(SELECT_TYPES)
-    description = next(description for description in descriptions if description.key == key)
-    assert description.async_write_function is async_write_direct_vpp
+    description = next(description for description in descriptions if description.key == key and description.allowedtypes & (GEN3 if gen3 else GEN4))
+    assert description.async_write_function is (async_write_direct_vpp_gen3 if gen3 else async_write_direct_vpp)
     assert description.write_method == WRITE_DATA_LOCAL
 
 
@@ -273,6 +297,12 @@ def test_all_direct_parameters_use_transactional_writer_and_persistence(gen3: bo
         (False, "remotecontrol_next_motion_9_direct", 9, "Mode 6"),
         (True, "remotecontrol_active_power_direct", 1, -2000),
         (True, "remotecontrol_reactive_power_direct", 1, -300),
+        (True, "remotecontrol_active_power_l1_direct", 2, -3000),
+        (True, "remotecontrol_reactive_power_l1_direct", 2, -100),
+        (True, "remotecontrol_active_power_l2_direct", 2, 5000),
+        (True, "remotecontrol_reactive_power_l2_direct", 2, 200),
+        (True, "remotecontrol_active_power_l3_direct", 2, 20000),
+        (True, "remotecontrol_reactive_power_l3_direct", 2, 3000),
     ],
 )
 async def test_active_parameter_change_immediately_sends_complete_command(
@@ -288,7 +318,7 @@ async def test_active_parameter_change_immediately_sends_complete_command(
         await number.async_set_native_value(new_value)
 
     address, payload = build_direct_vpp_command(mode, parameters | {key: new_value}, gen3=gen3)
-    hub.async_read_input_registers.assert_awaited_once_with(unit=1, address=0x100, count=1)
+    assert_readback_register_for_vpp_awaited(hub, gen3)
     hub.async_write_registers_multi.assert_awaited_once_with(unit=1, address=address, payload=payload)
     hub.async_write_registers_single.assert_not_awaited()
     hub.async_write_register.assert_not_awaited()
@@ -303,7 +333,7 @@ async def test_active_parameter_change_immediately_sends_complete_command(
 )
 async def test_target_set_type_changes_immediately_and_is_not_overridden(key: str, mode: int, parameters: dict[str, Any]) -> None:
     entity, hub = make_mode_select(key, parameters)
-    hub.async_read_input_registers.return_value.registers = [mode]
+    get_vpp_readback_register_type(hub).return_value.registers = [mode]
 
     await entity.async_select_option("Update")
 
@@ -358,10 +388,10 @@ async def test_irrelevant_parameter_does_not_resend_or_switch_active_mode(key: s
 )
 async def test_unknown_active_mode_fails_without_write_or_cache_change(gen3: bool, response: Any, parameters: dict[str, Any]) -> None:
     hub = make_direct_hub(parameters)
-    hub.async_read_input_registers.return_value = response
+    get_vpp_readback_register_type(hub, gen3).return_value = response
     entity = make_number("remotecontrol_active_power_direct", hub, gen3)
 
-    with pytest.raises(HomeAssistantError, match="Cannot read the active.*0x100"):
+    with pytest.raises(HomeAssistantError, match="Cannot read the active.*(0x100|0xA6)"):
         await entity.async_set_native_value(1000)
 
     hub.async_write_registers_multi.assert_not_awaited()
@@ -404,7 +434,7 @@ async def test_successful_activation_remembers_defaults_for_immediate_updates(ge
     select, hub = make_mode_select("modbus_power_control_direct", {}, gen3)
     await select.async_select_option("Enable Power Control Mode")
     assert hub.data["remotecontrol_reactive_power_direct"] == 0
-    hub.async_read_input_registers.return_value.registers = [1]
+    get_vpp_readback_register_type(hub, gen3).return_value.registers = [1]
     hub.async_write_registers_multi.reset_mock()
     number = make_number("remotecontrol_active_power_direct", hub, gen3)
 
@@ -444,7 +474,9 @@ async def test_concurrent_changes_keep_both_new_values(gen3: bool, parameters: d
 
 def configure_local_storage(hub: Any, tmp_path: Path) -> None:
     hub.writeLocals = {
-        description.key: description for description in (*NUMBER_TYPES, *SELECT_TYPES) if description.key in DIRECT_VPP_PARAMETER_MODES
+        description.key: description
+        for description in (*NUMBER_TYPES, *SELECT_TYPES)
+        if description.key in {**DIRECT_VPP_PARAMETER_MODES, **DIRECT_VPP_PARAMETER_MODES_GEN3}
     }
     hub._hass = SimpleNamespace(config=SimpleNamespace(path=lambda name: str(tmp_path / name)))
     hub.plugin.localDataCallback = Mock()
@@ -485,7 +517,7 @@ async def test_disable_does_not_need_local_storage_or_mode_read(gen3: bool) -> N
 
     await entity.async_select_option("Disabled")
 
-    hub.async_read_input_registers.assert_not_awaited()
+    get_vpp_readback_register_type(hub, gen3).assert_not_awaited()
     hub.async_write_registers_multi.assert_awaited_once_with(unit=1, address=0x7C, payload=build_direct_vpp_command(0, {}, gen3=gen3)[1])
     assert hub.localsUpdated is False
 
