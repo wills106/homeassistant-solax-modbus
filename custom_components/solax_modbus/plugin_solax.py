@@ -13561,7 +13561,7 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith(("P35G1", "P35A1")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3-IES 10-15kW P/G
             self.inverter_model = f"X3-IES-{seriesnumber[4:6]}kW"
-        elif seriesnumber.startswith(("H3BC15L", "H3BC15M", "H3BC20L", "H3BC20K", "H3BC25", "H3BC30")):
+        elif seriesnumber.startswith(("H3BC15L", "H3BC15M", "H3BC20K", "H3BC20L", "H3BC25", "H3BC30")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra C 3MPPT
             self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith(("H3BC15", "H3BC20")):
@@ -13579,7 +13579,7 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith("H3BD19"):
             invertertype = HYBRID | GEN5 | X3  # X3 Ultra D 19.9kW 2MPPT
             self.inverter_model = "X3-Ultra-19.9kW"
-        elif seriesnumber.startswith(("H3BF15L", "H3BF15K", "H3BF20L", "H3BF20K", "H3BF25", "H3BF30")):
+        elif seriesnumber.startswith(("H3BF15K", "H3BF15L", "H3BF15M", "H3BF20K", "H3BF20L", "H3BF25", "H3BF30")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra F 3MPPT
             self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith(("H3BF15", "H3BF20")):
@@ -13588,7 +13588,7 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith("H3BF19"):
             invertertype = HYBRID | GEN5 | X3  # X3 Ultra F 19.9kW 2MPPT
             self.inverter_model = "X3-Ultra-19.9kW"
-        elif seriesnumber.startswith(("H3BG15L", "H3BG20L", "H3BG20K", "H3BG25", "H3BG30")):
+        elif seriesnumber.startswith(("H3BG15L", "H3BG20K", "H3BG20L", "H3BG25", "H3BG30")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra G 3MPPT
             self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith(("H3BG15", "H3BG20")):
