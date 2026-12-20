@@ -571,8 +571,11 @@ async def _async_write_direct_vpp(
     unit: int,
     description: BaseModbusNumberEntityDescription | BaseModbusSelectEntityDescription,
     parameter: int | float,
-    build_command: Callable[[int, dict[str, Any], bool], tuple[int, list[tuple[str, int]]]],
     all_parameters: dict[str, tuple[int, ...]],
+    max_mode: int,
+    readback_type: str,
+    readback_address: int,
+    build_command: Callable[[int, dict[str, Any], bool], tuple[int, list[tuple[str, int]]]],
 ) -> None:
     """Apply parameter edits immediately, but never activate a mode implicitly."""
     is_parameter = description.key in all_parameters
@@ -586,13 +589,20 @@ async def _async_write_direct_vpp(
             hub._encode_write_value(parameter, description.register_data_type or REGISTER_U16, single_register=False)
             # A select's optimistic state can outlive VPP's timeout. Ask the
             # inverter instead, using the existing Modbus Power Control readback.
-            response = await hub.async_read_input_registers(unit=unit, address=0x100, count=1)
+            if readback_type == "input":
+                response = await hub.async_read_input_registers(unit=unit, address=readback_address, count=1)
+            else:
+                response = await hub.async_read_holding_registers(unit=unit, address=readback_address, count=1)
             try:
-                valid_mode = response is not None and not response.isError() and len(response.registers) == 1 and response.registers[0] in range(10)
+                valid_mode = (
+                    response is not None and not response.isError() and len(response.registers) == 1 and response.registers[0] in range(max_mode + 1)
+                )
             except (AttributeError, TypeError):
                 valid_mode = False
             if not valid_mode:
-                raise HomeAssistantError("Cannot read the active SolaX VPP mode (input register 0x100); no VPP command was sent")
+                raise HomeAssistantError(
+                    f"Cannot read the active SolaX VPP mode ({readback_type} register {readback_address}); no VPP command was sent"
+                )
             mode = int(response.registers[0])
         else:
             mode = int(parameter)
@@ -623,7 +633,9 @@ async def async_write_direct_vpp_gen3(
     description: BaseModbusNumberEntityDescription | BaseModbusSelectEntityDescription,
     parameter: int | float,
 ) -> None:
-    await _async_write_direct_vpp(hub, unit, description, parameter, _build_direct_vpp_command_gen3, DIRECT_VPP_PARAMETER_MODES_GEN3)
+    await _async_write_direct_vpp(
+        hub, unit, description, parameter, DIRECT_VPP_PARAMETER_MODES_GEN3, 1, "holding", 0xA6, _build_direct_vpp_command_gen3
+    )
 
 
 async def async_write_direct_vpp(
@@ -632,7 +644,7 @@ async def async_write_direct_vpp(
     description: BaseModbusNumberEntityDescription | BaseModbusSelectEntityDescription,
     parameter: int | float,
 ) -> None:
-    await _async_write_direct_vpp(hub, unit, description, parameter, _build_direct_vpp_command, DIRECT_VPP_PARAMETER_MODES)
+    await _async_write_direct_vpp(hub, unit, description, parameter, DIRECT_VPP_PARAMETER_MODES, 9, "input", 0x100, _build_direct_vpp_command)
 
 
 DEFAULT_FILTER_SMOOTING_FACTOR = 5
@@ -5765,6 +5777,18 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         scale=value_function_time_mmhh,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="Modbus Power Control",
+        key="modbus_power_control",
+        register=0xA6,
+        scale={
+            0: "Disabled",
+            1: "Enabled Power Control",
+            2: "Enabled Split Phase",
+        },
+        icon="mdi:dip-switch",
+        allowedtypes=AC | HYBRID | GEN3,
     ),
     SolaXModbusSensorEntityDescription(
         key="battery_heating_start_time_2",
