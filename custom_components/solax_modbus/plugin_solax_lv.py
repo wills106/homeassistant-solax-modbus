@@ -2197,12 +2197,12 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Battery Capacity Raw",
         key="battery_capacity_raw",
         native_unit_of_measurement=PERCENTAGE,
         register=0x487,
         scale=0.1,
         register_type=REG_INPUT,
+        internal=True,
         allowedtypes=AC | HYBRID | GEN2,
     ),
     SolaXModbusSensorEntityDescription(
@@ -2258,12 +2258,12 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         allowedtypes=AC | HYBRID,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Battery Capacity Raw",
         key="battery_capacity_raw",
         native_unit_of_measurement=PERCENTAGE,
         register=0x48D,
         scale=0.1,
         register_type=REG_INPUT,
+        internal=True,
         allowedtypes=AC | HYBRID | GEN,
     ),
     SolaXModbusSensorEntityDescription(
