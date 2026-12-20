@@ -403,6 +403,12 @@ AUTOREPEAT_VPP_LOCAL_OUTPUTS = [
 DIRECT_VPP_PARAMETER_MODES_GEN3: dict[str, tuple[int, ...]] = {
     "remotecontrol_active_power_direct": (1,),
     "remotecontrol_reactive_power_direct": (1,),
+    "remotecontrol_active_power_l1_direct": (2,),
+    "remotecontrol_active_power_l2_direct": (2,),
+    "remotecontrol_active_power_l3_direct": (2,),
+    "remotecontrol_reactive_power_l1_direct": (2,),
+    "remotecontrol_reactive_power_l2_direct": (2,),
+    "remotecontrol_reactive_power_l3_direct": (2,),
 }
 
 
@@ -471,9 +477,9 @@ def _direct_vpp_value(
 def _build_direct_vpp_command_gen3(mode: int, data: dict[str, Any], allow_defaults: bool = True) -> tuple[int, list[tuple[str, int]]]:
     """Build one complete GEN3 direct VPP command, without starting an autorepeat loop.
 
-    SolaX requires FC16 over 0x7C..0x80 for modes 1
+    SolaX requires FC16 over 0x7C..0x80 for mode 1 and 0x81..0x87 for mode 2
     """
-    if mode not in range(2):
+    if mode not in range(3):
         raise HomeAssistantError(f"Unsupported direct VPP mode: {mode}")
     if mode == 0:
         # Disable through ModbusPowerControl.
@@ -485,8 +491,22 @@ def _build_direct_vpp_command_gen3(mode: int, data: dict[str, Any], allow_defaul
     def value(key: str) -> int:
         return _direct_vpp_value(mode, data, DIRECT_VPP_PARAMETER_MODES_GEN3, descriptions, allow_defaults, key)
 
-    active_power = value("remotecontrol_active_power_direct")
-    reactive_power = value("remotecontrol_reactive_power_direct")
+    # Are we dealing with total or individual phases
+    is_total = mode == 1
+    if is_total:
+        active_power = [value("remotecontrol_active_power_direct")]
+        reactive_power = [value("remotecontrol_reactive_power_direct")]
+    else:
+        active_power = [
+            value("remotecontrol_active_power_l1_direct"),
+            value("remotecontrol_active_power_l2_direct"),
+            value("remotecontrol_active_power_l3_direct"),
+        ]
+        reactive_power = [
+            value("remotecontrol_reactive_power_l1_direct"),
+            value("remotecontrol_reactive_power_l2_direct"),
+            value("remotecontrol_reactive_power_l3_direct"),
+        ]
 
     # For GEN3 we must apply hard limit checks on the inverter power settings to match
     # the rating of the device. Testing shows it can otherwise overload the inverter.
@@ -495,20 +515,30 @@ def _build_direct_vpp_command_gen3(mode: int, data: dict[str, Any], allow_defaul
         # If we have a limit applied, clamp the total apparent power to the inverter limit
         # holding the same power factor (for most people reactive power will be set to 0
         # so this is essentially just clamping active power, but the option is there).
-        active_power, reactive_power, was_clamped = _clamp_vpp_apparent_power(inverter_limit, active_power, reactive_power)
+        # If running per-phase, sum all individual phase powers to check against total.
+        total_active_power, total_reactive_power, was_clamped = _clamp_vpp_apparent_power(inverter_limit, sum(active_power), sum(reactive_power))
         if was_clamped:
             # Because this is a manual control, the user must correct this situation.
             # Do not blindly issue the clamped command as this may not be what the user wants.
             raise HomeAssistantError(
-                f"Apparent power selected in direct VPP mode exceeds inverter limits (±{inverter_limit}W). For same power factor, limit active power to {active_power}W and reactive power to {reactive_power}W"
+                f"Apparent power selected in direct VPP mode exceeds inverter limits (±{inverter_limit}W). For same power factor, limit total active power to {total_active_power}W and total reactive power to {total_reactive_power}W"
             )
 
-    payload = [
+    if not is_total:
+        return 0x81, [
+            (REGISTER_U16, mode),
+            (REGISTER_S16, active_power[0]),
+            (REGISTER_S16, active_power[1]),
+            (REGISTER_S16, active_power[2]),
+            (REGISTER_S16, reactive_power[0]),
+            (REGISTER_S16, reactive_power[1]),
+            (REGISTER_S16, reactive_power[2]),
+        ]
+    return 0x7C, [
         (REGISTER_U16, mode),
-        (REGISTER_S32, active_power),
-        (REGISTER_S32, reactive_power),
+        (REGISTER_S32, active_power[0]),
+        (REGISTER_S32, reactive_power[0]),
     ]
-    return 0x7C, payload
 
 
 def _build_direct_vpp_command(mode: int, data: dict[str, Any], allow_defaults: bool = True) -> tuple[int, list[tuple[str, int]]]:
@@ -634,7 +664,7 @@ async def async_write_direct_vpp_gen3(
     parameter: int | float,
 ) -> None:
     await _async_write_direct_vpp(
-        hub, unit, description, parameter, DIRECT_VPP_PARAMETER_MODES_GEN3, 1, "holding", 0xA6, _build_direct_vpp_command_gen3
+        hub, unit, description, parameter, DIRECT_VPP_PARAMETER_MODES_GEN3, 2, "holding", 0xA6, _build_direct_vpp_command_gen3
     )
 
 
@@ -3900,6 +3930,126 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
+        name="Active Power L1 (Mode 2)",
+        key="remotecontrol_active_power_l1_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x82,
+        native_min_value=-30000,
+        native_max_value=30000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=NumberDeviceClass.POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Active Power L2 (Mode 2)",
+        key="remotecontrol_active_power_l2_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x83,
+        native_min_value=-30000,
+        native_max_value=30000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=NumberDeviceClass.POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Active Power L3 (Mode 2)",
+        key="remotecontrol_active_power_l3_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x84,
+        native_min_value=-30000,
+        native_max_value=30000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=NumberDeviceClass.POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Reactive Power L1 (Mode 2)",
+        key="remotecontrol_reactive_power_l1_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x85,
+        native_min_value=-4000,
+        native_max_value=4000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfReactivePower.VOLT_AMPERE_REACTIVE,
+        device_class=NumberDeviceClass.REACTIVE_POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Reactive Power L2 (Mode 2)",
+        key="remotecontrol_reactive_power_l2_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x86,
+        native_min_value=-4000,
+        native_max_value=4000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfReactivePower.VOLT_AMPERE_REACTIVE,
+        device_class=NumberDeviceClass.REACTIVE_POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Reactive Power L3 (Mode 2)",
+        key="remotecontrol_reactive_power_l3_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x87,
+        native_min_value=-4000,
+        native_max_value=4000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfReactivePower.VOLT_AMPERE_REACTIVE,
+        device_class=NumberDeviceClass.REACTIVE_POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
         name="Timeout (Mode 1-7)",
         key="remotecontrol_timeout_direct",
         register_data_type=REGISTER_U16,
@@ -4897,6 +5047,21 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
             1: "Enable Power Control Mode",
         },
         allowedtypes=AC | HYBRID | GEN3 | VPP,
+        initvalue=0,  # Disabled
+        icon="mdi:transmission-tower",
+    ),
+    SolaxModbusSelectEntityDescription(
+        name="Control Mode (Mode 2)",
+        key="modbus_power_control_split_direct",
+        device_group="vpp_direct",
+        register=0x81,
+        write_method=WRITE_MULTI_MODBUS,
+        async_write_function=async_write_direct_vpp_gen3,
+        option_dict={
+            0: "Disabled",
+            2: "Enable Split Phase Mode",
+        },
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
         initvalue=0,  # Disabled
         icon="mdi:transmission-tower",
     ),
