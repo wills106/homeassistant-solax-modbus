@@ -771,9 +771,10 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
         # Solve: ap_target ≤ (59.85A - house_current) × 3 × avg_voltage
         max_phase_current_limit = main_breaker_current_limit * 0.95  # 59.85A
         remaining_current_A = max_phase_current_limit - worst_phase_house_current
+        # avg_voltage is also needed by the export protection below, so compute it unconditionally
+        avg_voltage = (grid_voltage_l1 + grid_voltage_l2 + grid_voltage_l3) / 3
 
         if remaining_current_A > 0:
-            avg_voltage = (grid_voltage_l1 + grid_voltage_l2 + grid_voltage_l3) / 3
             safe_ap_target_from_phase = remaining_current_A * 3 * avg_voltage
 
             _LOGGER.debug(
