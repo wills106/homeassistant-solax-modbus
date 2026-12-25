@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from custom_components.solax_modbus.plugin_growatt import AC, GEN2, GEN3, GEN4, HYBRID, MPPT8, NO_VPP, PV, SENSOR_TYPES, X1, X3
+from custom_components.solax_modbus.plugin_growatt import AC, GEN2, GEN3, GEN4, HYBRID, MPPT8, NO_VPP, PV, SENSOR_TYPES, SPF, X1, X3
 from custom_components.solax_modbus.plugin_growatt import plugin_instance as growatt_plugin
 
 
@@ -23,11 +23,13 @@ class GrowattHub:
         self.seriesnumber: str | None = None
         self.responses = responses
         self.read_addresses: list[int] = []
+        self.probe_addresses: list[int] = []
 
     async def async_read_holding_registers(self, unit: int, address: int, count: int, **kwargs: Any) -> GrowattResponse:
         assert unit == self._modbus_addr
         if count == 1:
             # VPP protocol version probe (register 30099): answer 0, i.e. no VPP support.
+            self.probe_addresses.append(address)
             return GrowattResponse("", count=1)
         assert count == 5
         self.read_addresses.append(address)
@@ -157,3 +159,23 @@ async def test_existing_firmware_fallback_is_preserved_without_probe_warnings(
     assert not [
         record for record in caplog.records if record.name == "custom_components.solax_modbus.plugin_growatt" and record.levelno >= logging.WARNING
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("responses", [{9: "067.01068"}, {3001: "YRE1234567"}])
+async def test_spf_detection_skips_vpp_probe(responses: dict[int, str | None]) -> None:
+    hub = GrowattHub(responses)
+
+    invertertype = await growatt_plugin.async_determineInverterType(hub, CONFIG)
+
+    assert invertertype == HYBRID | SPF | X1 | NO_VPP
+    assert hub.probe_addresses == []
+
+
+@pytest.mark.asyncio
+async def test_non_spf_detection_still_probes_vpp() -> None:
+    hub = GrowattHub({3001: "XTD1234567"})
+
+    await growatt_plugin.async_determineInverterType(hub, CONFIG)
+
+    assert hub.probe_addresses == [30099]
