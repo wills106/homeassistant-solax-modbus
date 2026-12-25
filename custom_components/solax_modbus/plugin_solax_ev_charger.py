@@ -34,6 +34,7 @@ from custom_components.solax_modbus.const import (
     REGISTER_U16,
     REGISTER_U32,
     REGISTER_WORDS,
+    SCAN_GROUP_FAST,
     TIME_OPTIONS_SEPARATE_REGISTERS,
     WRITE_MULTI_MODBUS,
     BaseModbusButtonEntityDescription,
@@ -3672,6 +3673,7 @@ class solax_ev_charger_plugin(plugin_base):
 plugin_instance = solax_ev_charger_plugin(
     plugin_name="SolaX EV Charger",
     plugin_manufacturer="SolaX Power",
+    default_input_scangroup=SCAN_GROUP_FAST,
     SENSOR_TYPES=SENSOR_TYPES_MAIN,
     NUMBER_TYPES=NUMBER_TYPES,
     BUTTON_TYPES=BUTTON_TYPES,
