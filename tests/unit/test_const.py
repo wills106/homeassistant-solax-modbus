@@ -1,21 +1,27 @@
 from datetime import datetime
 
+import pytest
+
 from custom_components.solax_modbus.const import (
     BaseModbusSensorEntityDescription,
+    make_unique_id,
     value_function_battery_input,
     value_function_battery_output,
     value_function_firmware,
-    value_function_gen4time,
     value_function_grid_export,
     value_function_grid_import,
     value_function_pv_power_total,
     value_function_rtc,
+    value_function_time_hhmm,
+    value_function_time_mmhh,
+    value_function_time_words,
 )
 
 
 class MockDescription:
-    def __init__(self, key: str) -> None:
+    def __init__(self, key: str, unique_id_key: str | None = None) -> None:
         self.key = key
+        self.unique_id_key = unique_id_key
 
 
 def test_value_function_pv_power_total() -> None:
@@ -94,17 +100,22 @@ def test_value_function_rtc() -> None:
     assert value_function_rtc(initval_invalid, None, {}) is None
 
 
-def test_value_function_gen4time() -> None:
-    # Format: high byte = minutes, low byte = hours? No, code says:
-    # h = initval % 256
-    # m = initval >> 8
-    # So low byte is hours, high byte is minutes
-
-    # Test 14:30
-    # hours = 14 (0x0E), minutes = 30 (0x1E)
-    # val = (30 << 8) + 14 = 7680 + 14 = 7694
+def test_value_function_time_mmhh() -> None:
+    # Format: high byte = minutes, low byte = hours
     val = (30 << 8) + 14
-    assert value_function_gen4time(val, None, {}) == "14:30"
+    assert value_function_time_mmhh(val, None, {}) == "14:30"
+
+
+def test_value_function_time_hhmm() -> None:
+    # Format: high byte = hours, low byte = minutes
+    val = (14 << 8) + 30
+    assert value_function_time_hhmm(val, None, {}) == "14:30"
+
+
+def test_value_function_time_words() -> None:
+    # Format: [high word, low word] = [hours, minutes]
+    val = [14, 30]
+    assert value_function_time_words(val, None, {}) == "14:30"
 
 
 def test_value_function_firmware() -> None:
@@ -127,3 +138,19 @@ def test_entity_description_instantiation() -> None:
     assert desc.key == "test_sensor"
     assert desc.register == -1  # Default value
     assert desc.allowedtypes == 0  # Default value
+
+
+@pytest.mark.parametrize(
+    ("hub_name", "desc", "expected_id"),
+    [
+        ("this_hub", BaseModbusSensorEntityDescription(key="test_sensor"), "this_hub_test_sensor"),
+        ("this_hub", BaseModbusSensorEntityDescription(key="test_sensor", unique_id_key=None), "this_hub_test_sensor"),
+        ("this_hub", BaseModbusSensorEntityDescription(key="test_sensor", unique_id_key="old_key"), "this_hub_old_key"),
+        ("another_hub", BaseModbusSensorEntityDescription(key="test_sensor"), "another_hub_test_sensor"),
+        ("another_hub", BaseModbusSensorEntityDescription(key="test_sensor", unique_id_key="old_key"), "another_hub_old_key"),
+    ],
+)
+def test_entity_unique_id(hub_name: str, desc: BaseModbusSensorEntityDescription, expected_id: str) -> None:
+    # Verify we can instantiate the base class with defaults
+    unique_id = make_unique_id(hub_name, desc)
+    assert unique_id == expected_id

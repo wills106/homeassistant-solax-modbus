@@ -130,7 +130,9 @@ from .const import (
     PollOutcome,
     descriptor_optional_depends,
     is_inputless_computed_sensor,
+    make_unique_id,
     matches_active_when,
+    plugin_base,
 )
 from .core_modbus import async_prepare_core_connection, configured_core_connection
 from .device_registry_lookup import device_info_as_dict, link_parent_device
@@ -205,8 +207,8 @@ def should_register_be_loaded(hass: HomeAssistant, hub: Any, descriptor: Any) ->
     if getattr(descriptor, "internal", False):
         _LOGGER.debug("%s: should be loaded: entity with key %s is internal, returning True.", hub.name, descriptor.key)
         return True
-    unique_id = f"{hub._name}_{descriptor.key}"
-    unique_id_alt = f"{hub._name}.{descriptor.key}"  # dont knnow why
+    unique_id = make_unique_id(hub._name, descriptor)
+    unique_id_alt = make_unique_id(hub._name, descriptor, True)
     platforms = (Platform.SENSOR, Platform.SELECT, Platform.NUMBER, Platform.SWITCH, Platform.BUTTON, Platform.TIME)
     registry = er.async_get(hass)
     entity_found = False
@@ -324,19 +326,6 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     hass.services.async_register(DOMAIN, "stop_all", _svc_stop_all)
     hass.services.async_register(DOMAIN, "stop_hub", _svc_stop_hub)
     # _LOGGER.debug("solax data %d", hass.data)
-    return True
-
-
-# Example migration function
-async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
-    """Migrate old entry."""
-    _LOGGER.debug("Migrating from version %s", config_entry.version)
-    if config_entry.version == 1:
-        new = {**config_entry.options}
-        # TODO: modify Config Entry data
-        config_entry.version = 2
-        hass.config_entries.async_update_entry(config_entry, data=new)
-    _LOGGER.info("Migration to version %s successful", config_entry.version)
     return True
 
 
@@ -458,18 +447,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 # Device groups that a config option can switch off, and the option controlling each.
-# Display names for sub-devices, where a plain title-case of the group key would read badly.
-DEVICE_GROUP_NAMES: dict[str, str] = {
-    "dry_contact": "Dry Contact",
-    "external_generator": "External Generator",
-    "eps": "EPS",
-    "vpp": "Remote Control Auto",
-    "vpp_direct": "Remote Control Direct",
-    "pm": "Parallel",
-    "ems": "EMS/V2G",
-    "datahub": "Datahub",
-}
-
+# The default display name for a group is the key converted to title case with _ replaced with spaces.
+# This can be overridden on a plugin-by-plugin basis by populating DEVICE_GROUP_NAMES.
 GATED_DEVICE_GROUPS: dict[str, tuple[str, bool]] = {
     "dry_contact": (CONF_READ_DCB, DEFAULT_READ_DCB),
     "external_generator": (CONF_READ_GEN, DEFAULT_READ_GEN),
@@ -729,7 +708,7 @@ class SolaXModbusHub:
         self.sleepnone: list[str] = []  # sensors that will be cleared in sleepmode
         self.writequeue: dict[tuple[int, int], PendingWrite] = {}  # requests to retry when the inverter wakes
         _LOGGER.debug("%s: ready to call plugin to determine inverter type", self.name)
-        self.plugin = plugin.plugin_instance.create_hub_instance()
+        self.plugin: plugin_base = plugin.plugin_instance.create_hub_instance()
         self.plugin_module = plugin  # Store plugin module for accessing module-level functions
         self.register_external_sources()
         self._validate_register_func = getattr(plugin, "validate_register_data", None)  # Cache function reference
@@ -1159,13 +1138,13 @@ class SolaXModbusHub:
 
     def device_group_display_name(self, group: str) -> str:
         """Return the human readable name of a device group."""
-        return DEVICE_GROUP_NAMES.get(group, group.replace("_", " ").title())
+        return self.plugin.DEVICE_GROUP_NAMES.get(group, group.replace("_", " ").title())
 
     def group_device_info(self, group: str) -> DeviceInfo:
         """Return the DeviceInfo for a named sub-device (e.g. "dry_contact")."""
         device_info = DeviceInfo(
             identifiers=cast(set[tuple[str, str]], {(DOMAIN, self._name, group)}),
-            name=f"{self._name} {DEVICE_GROUP_NAMES.get(group, group.replace('_', ' ').title())}",
+            name=f"{self._name} {self.device_group_display_name(group)}",
             manufacturer=self.plugin.plugin_manufacturer,
         )
         # Link to the parent inverter (via_device_id on HA 2026.8+, legacy
@@ -1182,17 +1161,18 @@ class SolaXModbusHub:
         """Track a description whose entity only exists while its active_when conditions hold."""
         self.gatedEntities.append({"descr": descr, "factory": factory, "add": add_entities, "holder": holder, "platform": platform, "entity": entity})
         if entity is None:
-            self._purge_registry_entry(platform, descr.key)
+            self._purge_registry_entry(platform, descr)
 
-    def _purge_registry_entry(self, platform: str, key: Any) -> None:
+    def _purge_registry_entry(self, platform: str, descr: Any) -> None:
         """Drop a stale registry entry so a gated-out entity disappears instead of showing as unavailable."""
         try:
+            unique_id = make_unique_id(self._name, descr)
             ent_registry = er.async_get(self._hass)
-            entity_id = ent_registry.async_get_entity_id(platform, DOMAIN, f"{self._name}_{key}")
+            entity_id = ent_registry.async_get_entity_id(platform, DOMAIN, unique_id)
             if entity_id:
                 ent_registry.async_remove(entity_id)
         except Exception as ex:
-            _LOGGER.debug("%s: cannot purge registry entry for %s: %s", self._name, key, ex)
+            _LOGGER.debug("%s: cannot purge registry entry for %s: %s", self._name, descr.key, ex)
 
     async def async_refresh_gated_entities(self) -> None:
         """Create entities whose conditions became true and remove those that became false."""
@@ -1220,7 +1200,7 @@ class SolaXModbusHub:
                     await entity.async_remove(force_remove=True)
                 except Exception as ex:
                     _LOGGER.debug("%s: cannot remove %s: %s", self._name, descr.key, ex)
-                self._purge_registry_entry(gated["platform"], descr.key)
+                self._purge_registry_entry(gated["platform"], descr)
                 _LOGGER.debug("%s: removed %s (conditions no longer met)", self._name, descr.key)
 
     def device_group_key(self, device_info: DeviceInfo) -> str:
@@ -1736,15 +1716,15 @@ class SolaXModbusHub:
         transport = getattr(self, "_transport", None)
         return transport if isinstance(transport, CoreModbusUnitTransport) else None
 
-    async def async_read_holding_registers(self, unit: int, address: int, count: int) -> Any:
+    async def async_read_holding_registers(self, unit: int, address: int, count: int, **kwargs: Any) -> Any:
         """Read holding registers."""
-        return await self._async_read_registers("holding", unit, address, count)
+        return await self._async_read_registers("holding", unit, address, count, **kwargs)
 
-    async def async_read_input_registers(self, unit: int, address: int, count: int) -> Any:
+    async def async_read_input_registers(self, unit: int, address: int, count: int, **kwargs: Any) -> Any:
         """Read input registers."""
-        return await self._async_read_registers("input", unit, address, count)
+        return await self._async_read_registers("input", unit, address, count, **kwargs)
 
-    async def _async_read_registers(self, register_type: str, unit: int, address: int, count: int) -> Any:
+    async def _async_read_registers(self, register_type: str, unit: int, address: int, count: int, **kwargs: Any) -> Any:
         """Read registers through the configured transport."""
         async with self._lock:
             if getattr(self, "_stopping", False):
@@ -1753,7 +1733,7 @@ class SolaXModbusHub:
                 return None
             try:
                 _LOGGER.debug("%s: READ %s device=%s addr=0x%x cnt=%s", self._name, register_type.upper(), unit, address, count)
-                response = await self._track_task(self._transport.read(register_type, unit, address, count))
+                response = await self._track_task(self._transport.read(register_type, unit, address, count, **kwargs))
             except CoreModbusBackoff:
                 # No request was sent. Callers must not turn this into a bad
                 # register, an additional block failure or another sleep event.
@@ -2931,7 +2911,7 @@ class SolaXModbusHub:
         """Run lifecycle maintenance once per interval, with one measurement owner."""
         # Refresh external measurements here too: autorepeat also runs on skipped (slowdown) cycles.
         self.apply_external_overrides(self.data, interval)
-        local_outputs: list[str] = self.plugin.autorepeat_local_outputs if self.plugin is not None else []
+        local_outputs = self.plugin.autorepeat_local_outputs if self.plugin is not None else []
         previous = {key: self.data.get(key) for key in local_outputs}
         self.last_ts = _mtime.time()
         pending_stops = getattr(self, "_autorepeat_pending_stops", {})

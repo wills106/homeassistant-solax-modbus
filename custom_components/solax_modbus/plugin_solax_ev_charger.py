@@ -96,6 +96,12 @@ ALLDEFAULT = 0  # should be equivalent to GEN1 | GEN2 | X1 | X3
 
 SENSOR_TYPES: list[Any] = []
 
+DEVICE_GROUP_NAMES: dict[str, str] = {
+    "pm": "Parallel",
+    "ems": "EMS/V2G",
+    "datahub": "Datahub",
+}
+
 # ====================== find inverter type and details ===========================================
 
 
@@ -104,7 +110,7 @@ async def async_read_serialnr(hub: Any, address: int) -> str | None:
     res = None
     try:
         _LOGGER.debug("%s: Attempting to read holding registers at 0x%x, count=7, unit=%s", hub.name, address, hub._modbus_addr)
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7)
+        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7, skip_recovery_holdoff=True)
         if not inverter_data.isError():
             _LOGGER.debug("%s: Successfully read registers: %s", hub.name, inverter_data.registers[0:7])
             raw = convert_from_registers(inverter_data.registers[0:7], DataType.STRING, "big")  # type: ignore[attr-defined]  # Dynamic enum aliasing
@@ -3743,6 +3749,7 @@ plugin_instance = solax_ev_charger_plugin(
         ),
     ],
     TIME_TYPES=TIME_TYPES,
+    DEVICE_GROUP_NAMES=DEVICE_GROUP_NAMES,
     block_size=100,
     # order16=Endian.BIG,
     order32="little",

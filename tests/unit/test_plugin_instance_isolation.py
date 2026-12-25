@@ -77,7 +77,7 @@ def test_solinteg_runtime_descriptions_are_isolated_per_hub() -> None:
     second_description = second.plugin.SELECT_TYPES[second_index]
     template_description = solinteg_template.SELECT_TYPES[template_index]
 
-    first.plugin.SELECT_TYPES[first_index] = replace(
+    first.plugin.SELECT_TYPES[first_index] = replace(  # type: ignore[index]
         first.plugin.SELECT_TYPES[first_index],
         option_dict={0: "off", 1: "mppt1"},
     )
