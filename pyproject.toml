@@ -5,7 +5,7 @@ description = "SolaX Modbus integration for Home Assistant"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "pymodbus>=3.8.3",
+    "pymodbus>=3.8.3,<3.17",
     "tmodbus[async-serial]>=0.5.0",
 ]
 
@@ -18,6 +18,9 @@ dev = [
 ]
 test = [
     "modbus-connection==4.12.3",
+    # habluetooth 10 removed util.recover_adapter, which the HA test plugin's
+    # Bluetooth fixtures patch; keep the last plugin-compatible series.
+    "habluetooth<10",
     "pytest>=8.0.0",
     "homeassistant==2025.1.0; python_version < '3.14'",
     "homeassistant==2026.9.4; python_version >= '3.14'",
