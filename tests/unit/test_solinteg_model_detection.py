@@ -1,4 +1,4 @@
-"""Regression coverage for Solinteg model detection (#2416)."""
+"""Regression coverage for Solinteg model detection (#2416, #2607)."""
 
 import pytest
 
@@ -20,6 +20,8 @@ from tests.conftest import MockHub, MockModbusResponse
         (0x2A03, HYBRID | X3 | MPPT2, "M2HT-10K-30", 2),
         (0x2A00, HYBRID | X3 | MPPT2, "unknown", 2),
         (0x2B00, HYBRID | X3 | MPPT6, "M2HT-75K-300", 6),
+        (0x2C09, HYBRID | X3 | MPPT4, "M2HT-30K-80", 4),
+        (0x2C00, HYBRID | X3 | MPPT4, "unknown", 4),
     ],
 )
 async def test_solinteg_model_detection(model_code: int, expected_type: int, model_name: str, mppt_count: int) -> None:
@@ -49,4 +51,10 @@ async def test_solinteg_model_detection(model_code: int, expected_type: int, mod
 @pytest.mark.parametrize("model_code", [0x2A00, 0x2A01, 0x2A02, 0x2A04, 0x2AFF])
 def test_unconfirmed_series_42_model_names_remain_unknown(model_code: int) -> None:
     """Do not guess the unconfirmed model names surrounding index 3."""
+    assert _model_str(model_code) == "unknown"
+
+
+@pytest.mark.parametrize("model_code", [0x2C00, 0x2C08, 0x2C0A, 0x2CFF])
+def test_unconfirmed_series_44_model_names_remain_unknown(model_code: int) -> None:
+    """Do not guess the unconfirmed model names surrounding index 9."""
     assert _model_str(model_code) == "unknown"
