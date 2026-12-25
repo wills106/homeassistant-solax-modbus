@@ -2079,6 +2079,7 @@ dev = [
     { name = "ruff" },
 ]
 test = [
+    { name = "habluetooth" },
     { name = "homeassistant", version = "2025.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14.2'" },
     { name = "homeassistant", version = "2026.9.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14.2'" },
     { name = "modbus-connection" },
@@ -2094,7 +2095,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pymodbus", specifier = ">=3.8.3" },
+    { name = "pymodbus", specifier = ">=3.8.3,<3.17" },
     { name = "tmodbus", extras = ["async-serial"], specifier = ">=0.5.0" },
 ]
 
@@ -2106,6 +2107,7 @@ dev = [
     { name = "ruff", specifier = ">=0.14.14" },
 ]
 test = [
+    { name = "habluetooth", specifier = "<10" },
     { name = "homeassistant", marker = "python_full_version < '3.14'", specifier = "==2025.1.0" },
     { name = "homeassistant", marker = "python_full_version >= '3.14'", specifier = "==2026.9.4" },
     { name = "modbus-connection", specifier = "==4.12.3" },
@@ -4800,7 +4802,7 @@ resolution-markers = [
     "python_full_version < '3.13'",
 ]
 dependencies = [
-    { name = "greenlet", marker = "(python_full_version != '3.13.*' and platform_machine == 'AMD64') or (python_full_version != '3.13.*' and platform_machine == 'WIN32') or (python_full_version != '3.13.*' and platform_machine == 'aarch64') or (python_full_version != '3.13.*' and platform_machine == 'amd64') or (python_full_version != '3.13.*' and platform_machine == 'ppc64le') or (python_full_version != '3.13.*' and platform_machine == 'win32') or (python_full_version != '3.13.*' and platform_machine == 'x86_64')" },
+    { name = "greenlet", marker = "python_full_version != '3.13.*' and (platform_machine == 'AMD64' or platform_machine == 'WIN32' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'ppc64le' or platform_machine == 'win32' or platform_machine == 'x86_64')" },
     { name = "typing-extensions", version = "4.15.0", source = { registry = "https://pypi.org/simple" } },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/50/65/9cbc9c4c3287bed2499e05033e207473504dc4df999ce49385fb1f8b058a/sqlalchemy-2.0.36.tar.gz", hash = "sha256:7f2767680b6d2398aea7082e45a774b2b0767b5c8d8ffb9c8b683088ea9b29c5", size = 9574485, upload-time = "2024-10-15T19:41:44.446Z" }
