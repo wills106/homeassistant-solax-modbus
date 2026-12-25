@@ -7,12 +7,17 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from homeassistant.const import CONF_SCAN_INTERVAL
+from modbus_connection.exceptions import ModbusExceptionError
+from pymodbus.pdu import ExceptionResponse
+from tmodbus.exceptions import error_code_to_exception_map
 
 from custom_components.solax_modbus import BlockReadResult, PendingWrite, SolaXModbusHub
 from custom_components.solax_modbus.const import REGISTER_U16, SCAN_GROUP_FAST, PollOutcome
+from custom_components.solax_modbus.modbus_transport import CoreModbusUnitError
 from custom_components.solax_modbus.plugin_sofar import battery_config
 from custom_components.solax_modbus.plugin_solax import AUTOREPEAT_VPP_LOCAL_OUTPUTS, SENSOR_TYPES_MAIN
 from custom_components.solax_modbus.plugin_solax_ev_charger import plugin_instance as ev_charger
+from custom_components.solax_modbus.serial_modbus import SerialModbusError
 
 
 def make_hub() -> Any:
@@ -770,6 +775,87 @@ async def test_successful_awake_poll_retries_queued_sleep_write() -> None:
         register_data_type=REGISTER_U16,
     )
     assert hub.writequeue == {}
+
+
+def queue_write_with_transport(write: AsyncMock) -> tuple[Any, PendingWrite]:
+    """Return an awake hub with one queued write and a stubbed transport write."""
+    hub = make_hub()
+    hub.plugin.order32 = "big"
+    hub._transport = SimpleNamespace(write=write)
+    hub._lock = asyncio.Lock()
+    hub._inflight_tasks = set()
+    hub._stopping = False
+    hub._check_connection = AsyncMock(return_value=True)
+    hub._handle_transport_exception = AsyncMock()
+    hub.async_read_modbus_block = AsyncMock(return_value=successful_block())
+    request = PendingWrite(unit=2, address=0x61, payload=100, register_data_type=REGISTER_U16)
+    hub.writequeue[(request.unit, request.address)] = request
+    return hub, request
+
+
+def failed_write(source: str, code: int) -> AsyncMock:
+    """Mimic how each transport reports a Modbus exception response."""
+    if source == "pymodbus":
+        return AsyncMock(return_value=ExceptionResponse(function_code=6, exception_code=code))
+    error: Exception
+    if source == "core unit":
+        error = CoreModbusUnitError("write failed")
+        error.__cause__ = ModbusExceptionError.from_code(code)
+    else:
+        error = SerialModbusError("write failed")
+        error.__cause__ = error_code_to_exception_map[code](6)
+    return AsyncMock(side_effect=error)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", ["pymodbus", "core unit", "serial"])
+@pytest.mark.parametrize("code", [1, 2, 3])
+async def test_queued_write_rejected_as_illegal_is_not_retried(source: str, code: int) -> None:
+    write = failed_write(source, code)
+    hub, _ = queue_write_with_transport(write)
+    group = make_group()
+
+    await hub.async_read_modbus_registers_all(group)
+    await hub.async_read_modbus_registers_all(group)
+
+    assert hub.writequeue == {}
+    write.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", ["pymodbus", "core unit", "serial"])
+@pytest.mark.parametrize("code", [4, 6])
+async def test_queued_write_stays_queued_after_temporary_device_error(source: str, code: int) -> None:
+    hub, request = queue_write_with_transport(failed_write(source, code))
+
+    await hub.async_read_modbus_registers_all(make_group())
+
+    assert hub.writequeue == {(2, 0x61): request}
+
+
+@pytest.mark.asyncio
+async def test_queued_write_stays_queued_without_a_device_answer() -> None:
+    hub, request = queue_write_with_transport(AsyncMock(return_value=None))
+
+    await hub.async_read_modbus_registers_all(make_group())
+
+    assert hub.writequeue == {(2, 0x61): request}
+
+
+@pytest.mark.asyncio
+async def test_rejected_queued_write_does_not_drop_its_replacement() -> None:
+    newer = PendingWrite(unit=2, address=0x61, payload=10, register_data_type=REGISTER_U16)
+    hub: Any = None
+
+    async def reject_after_replacement(*args: Any, **kwargs: Any) -> Any:
+        hub.writequeue[(newer.unit, newer.address)] = newer
+        return ExceptionResponse(function_code=6, exception_code=3)
+
+    hub, _ = queue_write_with_transport(AsyncMock(side_effect=reject_after_replacement))
+
+    await hub.async_read_modbus_registers_all(make_group())
+
+    assert hub.writequeue == {(2, 0x61): newer}
 
 
 @pytest.mark.asyncio
