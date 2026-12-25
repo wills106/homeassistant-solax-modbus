@@ -12,10 +12,11 @@ from pymodbus.pdu import ExceptionResponse
 from tmodbus.exceptions import error_code_to_exception_map
 
 from custom_components.solax_modbus import BlockReadResult, PendingWrite, SolaXModbusHub
-from custom_components.solax_modbus.const import REGISTER_U16, PollOutcome
+from custom_components.solax_modbus.const import REGISTER_U16, SCAN_GROUP_FAST, PollOutcome
 from custom_components.solax_modbus.modbus_transport import CoreModbusUnitError
 from custom_components.solax_modbus.plugin_sofar import battery_config
 from custom_components.solax_modbus.plugin_solax import AUTOREPEAT_VPP_LOCAL_OUTPUTS, SENSOR_TYPES_MAIN
+from custom_components.solax_modbus.plugin_solax_ev_charger import plugin_instance as ev_charger
 from custom_components.solax_modbus.serial_modbus import SerialModbusError
 
 
@@ -43,6 +44,16 @@ def make_hub() -> Any:
     hub._autorepeat_lock = asyncio.Lock()
     hub.slowdown = 1
     return hub
+
+
+def test_ev_charger_scan_intervals() -> None:
+    """Poll live inputs independently of holding registers."""
+    hub = make_hub()
+    hub.plugin = ev_charger
+    hub.config = {CONF_SCAN_INTERVAL: 30, SCAN_GROUP_FAST: 5}
+    sensors = {desc.key: SimpleNamespace(entity_description=desc) for desc in ev_charger.SENSOR_TYPES}
+    assert hub.scan_group(sensors["grid_current"]) == 5
+    assert hub.scan_group(sensors["main_breaker_limit"]) == 30
 
 
 def make_group(*, follow_up: Any = None) -> Any:

@@ -329,19 +329,6 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     return True
 
 
-# Example migration function
-async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
-    """Migrate old entry."""
-    _LOGGER.debug("Migrating from version %s", config_entry.version)
-    if config_entry.version == 1:
-        new = {**config_entry.options}
-        # TODO: modify Config Entry data
-        config_entry.version = 2
-        hass.config_entries.async_update_entry(config_entry, data=new)
-    _LOGGER.info("Migration to version %s successful", config_entry.version)
-    return True
-
-
 def _load_plugin(plugin_name: str) -> ModuleType:
     _LOGGER.info("trying to load plugin - plugin_name: %s", plugin_name)
     plugin = importlib.import_module(f".plugin_{plugin_name}", "custom_components.solax_modbus")
