@@ -7,7 +7,6 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
-from pymodbus.pdu import ExceptionResponse
 
 from custom_components.solax_modbus import (
     PendingWrite,
@@ -18,6 +17,7 @@ from custom_components.solax_modbus import (
 )
 from custom_components.solax_modbus.const import REGISTER_S16, REGISTER_S32, REGISTER_U16, REGISTER_U32
 from custom_components.solax_modbus.modbus_transport import CoreModbusTransport, NativeModbusTransport
+from custom_components.solax_modbus.pymodbus_compat import make_exception_response
 from custom_components.solax_modbus.switch import SolaXModbusSwitch
 
 
@@ -55,7 +55,7 @@ def make_hub(client: FakeClient | None = None) -> Any:
 
 def test_validate_write_response_rejects_modbus_exception_response() -> None:
     hub = make_hub()
-    response = ExceptionResponse(function_code=6, exception_code=2)
+    response = make_exception_response(function_code=6, exception_code=2)
 
     with pytest.raises(HomeAssistantError, match="was rejected"):
         hub._validate_write_response(response, unit=1, address=36, operation="test write")
@@ -181,7 +181,7 @@ async def test_single_write_rejects_multi_register_type_before_transport() -> No
 
 @pytest.mark.asyncio
 async def test_single_write_rejects_error_response() -> None:
-    client = FakeClient(ExceptionResponse(function_code=6, exception_code=2))
+    client = FakeClient(make_exception_response(function_code=6, exception_code=2))
     hub = make_hub(client)
 
     with pytest.raises(HomeAssistantError, match="was rejected"):
