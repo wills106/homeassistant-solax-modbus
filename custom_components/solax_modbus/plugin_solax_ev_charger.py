@@ -34,6 +34,7 @@ from custom_components.solax_modbus.const import (
     REGISTER_U16,
     REGISTER_U32,
     REGISTER_WORDS,
+    SCAN_GROUP_FAST,
     TIME_OPTIONS_SEPARATE_REGISTERS,
     WRITE_MULTI_MODBUS,
     BaseModbusButtonEntityDescription,
@@ -2530,6 +2531,7 @@ SENSOR_TYPES_MAIN: list[SolaXEVChargerModbusSensorEntityDescription] = [
         rounding=2,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
         allowedtypes=X1,
     ),
     SolaXEVChargerModbusSensorEntityDescription(
@@ -2543,6 +2545,7 @@ SENSOR_TYPES_MAIN: list[SolaXEVChargerModbusSensorEntityDescription] = [
         rounding=2,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SolaXEVChargerModbusSensorEntityDescription(
@@ -2556,6 +2559,7 @@ SENSOR_TYPES_MAIN: list[SolaXEVChargerModbusSensorEntityDescription] = [
         rounding=2,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SolaXEVChargerModbusSensorEntityDescription(
@@ -2569,6 +2573,7 @@ SENSOR_TYPES_MAIN: list[SolaXEVChargerModbusSensorEntityDescription] = [
         rounding=2,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     # ---- 0x0015–0x0017  Grid powers L1 (A) / L2 (B) / L3 (C), S16, 1W ----
@@ -3668,6 +3673,7 @@ class solax_ev_charger_plugin(plugin_base):
 plugin_instance = solax_ev_charger_plugin(
     plugin_name="SolaX EV Charger",
     plugin_manufacturer="SolaX Power",
+    default_input_scangroup=SCAN_GROUP_FAST,
     SENSOR_TYPES=SENSOR_TYPES_MAIN,
     NUMBER_TYPES=NUMBER_TYPES,
     BUTTON_TYPES=BUTTON_TYPES,
