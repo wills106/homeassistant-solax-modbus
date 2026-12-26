@@ -2382,6 +2382,7 @@ MAX_CURRENTS: list[tuple[str, int | float]] = [
     ("F34", 30),  # Gen4 X3 RetroFit
     ("63110", 30),  # Gen4 X3 TIGO
     ("H31", 30),  # Gen4 X3 TIGO
+    ("H106", 30),  # Gen4 X1 TIGO TSI-6K1D
     ("H34A", 30),  # Gen4 X3 A
     ("H34B", 30),  # Gen4 X3 B
     ("H34C", 30),  # Gen4 X3 C
@@ -2459,6 +2460,7 @@ MAX_EXPORT: list[tuple[str, int | float]] = [
     ("H310", 15000),  # Gen4 X3 TIGO
     ("H312", 15000),  # Gen4 X3 TIGO
     ("H315", 16500),  # Gen4 X3 TIGO
+    ("H106", 9200),  # Gen4 X1 6kW TIGO TSI-6K1D
     ("H430", 6300),  # Gen4 X1 3kW?
     ("H437", 7300),  # Gen4 X1 3.7kW
     ("H449", 9200),  # Gen4 X1 5kW
@@ -13607,6 +13609,9 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith(("63130", "63150", "63160")):
             invertertype = HYBRID | GEN4 | X1  # Gen4 X1 3.0-6.0kW (TIGO TSI 3kW-6kW)
             self.inverter_model = f"X1-TIGO-TSI-{seriesnumber[3:4]}.{seriesnumber[4:5]}kW"
+        elif seriesnumber.startswith("H106"):
+            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 6.0kW (TIGO TSI-6K1D)
+            self.inverter_model = "X1-TIGO-TSI-6.0kW"
         elif seriesnumber.startswith(("H43", "H44", "H450", "H460", "H475")):
             invertertype = HYBRID | GEN4 | X1  # Gen4 X1 3kW-7.5kW
             self.inverter_model = f"X1-Hybrid-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
