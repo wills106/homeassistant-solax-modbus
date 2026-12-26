@@ -330,19 +330,6 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     return True
 
 
-# Example migration function
-async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
-    """Migrate old entry."""
-    _LOGGER.debug("Migrating from version %s", config_entry.version)
-    if config_entry.version == 1:
-        new = {**config_entry.options}
-        # TODO: modify Config Entry data
-        config_entry.version = 2
-        hass.config_entries.async_update_entry(config_entry, data=new)
-    _LOGGER.info("Migration to version %s successful", config_entry.version)
-    return True
-
-
 def _load_plugin(plugin_name: str) -> ModuleType:
     _LOGGER.info("trying to load plugin - plugin_name: %s", plugin_name)
     plugin = importlib.import_module(f".plugin_{plugin_name}", "custom_components.solax_modbus")
@@ -588,6 +575,30 @@ class BlockReadResult:
 
 class RegisterEncodingError(HomeAssistantError):
     """Raised when a value cannot be represented by its Modbus register type."""
+
+
+class WriteRejectedError(HomeAssistantError):
+    """Raised when the device answers a write with an error response."""
+
+    def __init__(self, message: str, exception_code: int | None) -> None:
+        super().__init__(message)
+        self.exception_code = exception_code
+
+
+# Illegal function, data address and data value: the device refuses the request itself.
+PERMANENT_WRITE_EXCEPTION_CODES = frozenset({1, 2, 3})
+
+
+def _modbus_exception_code(error: BaseException) -> int | None:
+    """Return the Modbus exception code behind a failed write, if the device sent one."""
+    current: BaseException | None = error
+    while current is not None:
+        # tmodbus calls it error_code, the other libraries exception_code.
+        code = getattr(current, "exception_code", getattr(current, "error_code", None))
+        if isinstance(code, int):
+            return code
+        current = current.__cause__
+    return None
 
 
 @dataclass(frozen=True, eq=False)
@@ -1783,7 +1794,10 @@ class SolaXModbusHub:
                 f"{self._name}: {operation} returned an invalid response for device {unit} at register 0x{address:x}: {response}"
             ) from ex
         if is_error:
-            raise HomeAssistantError(f"{self._name}: {operation} was rejected by device {unit} at register 0x{address:x}: {response}")
+            raise WriteRejectedError(
+                f"{self._name}: {operation} was rejected by device {unit} at register 0x{address:x}: {response}",
+                getattr(response, "exception_code", None),
+            )
         return response
 
     def _encode_write_value(
@@ -2906,7 +2920,13 @@ class SolaXModbusHub:
                         register_data_type=request.register_data_type,
                     )
                 except HomeAssistantError as ex:
-                    _LOGGER.warning("%s: queued write to register 0x%x is still not confirmed: %s", self._name, request.address, ex)
+                    if _modbus_exception_code(ex) in PERMANENT_WRITE_EXCEPTION_CODES:
+                        _LOGGER.warning("%s: queued write to register 0x%x was rejected and will not be retried: %s", self._name, request.address, ex)
+                        # A newer write may have replaced this entry while we were waiting.
+                        if self.writequeue.get(queue_key) is request:
+                            self.writequeue.pop(queue_key)
+                    else:
+                        _LOGGER.warning("%s: queued write to register 0x%x is still not confirmed: %s", self._name, request.address, ex)
                 else:
                     self.writequeue.pop(queue_key, None)
 

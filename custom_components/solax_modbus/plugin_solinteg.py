@@ -142,7 +142,7 @@ def _bytes_str(b_array: list[int]) -> str:
 
 
 def _model_str(val: int) -> str:
-    # Mapping based on Solinteg documentation in issue #2158 and the confirmed model in #2416.
+    # Mapping based on Solinteg documentation in issue #2158 and the confirmed models in #2416 and #2607.
     d: dict[int, list[str] | dict[int, str]] = {
         30: [
             "MHT-4K-25",
@@ -199,6 +199,7 @@ def _model_str(val: int) -> str:
             "M2HT-110K-300",
             "M2HT-125K-300",
         ],
+        44: {9: "M2HT-30K-80"},
     }
     try:
         bh, bl = val // 256, val % 256
@@ -2085,10 +2086,10 @@ class solinteg_plugin(plugin_base):
 
         bh, bl = model // 256, model % 256
         invertertype = 0
-        if bh in [30, 31, 32, 40, 41, 42, 43]:
+        if bh in [30, 31, 32, 40, 41, 42, 43, 44]:
             invertertype = invertertype | HYBRID
 
-        if bh in [30, 32, 41, 42, 43]:
+        if bh in [30, 32, 41, 42, 43, 44]:
             invertertype = invertertype | X3
         else:
             invertertype = invertertype | X1
@@ -2098,7 +2099,7 @@ class solinteg_plugin(plugin_base):
         elif bh == 43:
             mppt = 6
             invertertype = invertertype | MPPT6
-        elif bh in [32, 41]:
+        elif bh in [32, 41, 44]:
             mppt = 4
             invertertype = invertertype | MPPT4
         else:

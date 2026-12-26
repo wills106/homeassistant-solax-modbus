@@ -964,9 +964,10 @@ def _autorepeat_function_remotecontrol_recompute(
         # Solve: ap_target ≤ (59.85A - house_current) × 3 × avg_voltage
         max_phase_current_limit = main_breaker_current_limit * 0.95  # 59.85A
         remaining_current_A = max_phase_current_limit - worst_phase_house_current
+        # avg_voltage is also needed by the export protection below, so compute it unconditionally
+        avg_voltage = (grid_voltage_l1 + grid_voltage_l2 + grid_voltage_l3) / 3
 
         if remaining_current_A > 0:
-            avg_voltage = (grid_voltage_l1 + grid_voltage_l2 + grid_voltage_l3) / 3
             safe_ap_target_from_phase = remaining_current_A * 3 * avg_voltage
 
             _LOGGER.debug(
@@ -5367,7 +5368,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_data_type=REGISTER_STR,
         order32="big",
         wordcount=7,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4 | GEN5 | GEN6,
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:information",
     ),
@@ -5378,7 +5379,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register_data_type=REGISTER_STR,
         order32="big",
         wordcount=7,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4 | GEN5 | GEN6,
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:information",
     ),
@@ -5390,18 +5391,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:information",
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="MateBox enabled",
-        key="matebox_enabled",
-        register=0x1E,
-        scale={
-            0: "Disabled",
-            1: "Enabled",
-        },
-        entity_registry_enabled_default=False,
-        allowedtypes=HYBRID | GEN4 | GEN5,
-        icon="mdi:dip-switch",
     ),
     SolaXModbusSensorEntityDescription(
         name="Safety code",
@@ -5507,6 +5496,107 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         },
         entity_registry_enabled_default=False,
         allowedtypes=HYBRID | GEN4 | GEN5 | X3,
+        icon="mdi:dip-switch",
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="Safety code",
+        key="safety_code",
+        register=0x1D,
+        scale={
+            0: "VDE0126",
+            1: "ARN4105",
+            2: "AS4777_AU",
+            3: "G98/1",
+            4: "C10/11",
+            5: "OVE/ONORME8001",
+            6: "EN50438_NL",
+            7: "Denmark2019_W",
+            8: "CEB",
+            9: "CEI021",
+            10: "NRS097_2_1",
+            11: "VDE0126_Gr_Is",
+            12: "UTE_C15_712",
+            13: "IEC61727",
+            14: "G99/1",
+            15: "VDE0126_Gr_Co",
+            16: "Guyana",
+            17: "C15_712_is_50",
+            18: "C15_712_is_60",
+            19: "AS4777_NZ",
+            20: "RD1699",
+            21: "Chile 2021",
+            22: "EN50438_Ireland",
+            23: "Philippines",
+            24: "Czech_PPDS",
+            25: "Czech_50438",
+            26: "EN50549",
+            27: "Denmark2019_E",
+            28: "EN50549_Romania",
+        },
+        entity_registry_enabled_default=False,
+        allowedtypes=HYBRID | GEN2 | GEN3 | X1,
+        icon="mdi:dip-switch",
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="Safety code",
+        key="safety_code",
+        register=0x1D,
+        scale={
+            0: "VDE0126",
+            1: "ARN4105",
+            2: "AS4777_AU",
+            3: "G98/1",
+            4: "C10/11",
+            5: "TOR",
+            6: "EN50549_NL",
+            7: "Denmark2019_W",
+            8: "CEB",
+            9: "CEI021",
+            10: "NRS097_2_1",
+            11: "VDE0126_Gr_Is",
+            12: "UTE_C15_712",
+            13: "IEC61727",
+            14: "G99/1",
+            15: "VDE0126_Gr_Co",
+            16: "France_VFR2014",
+            17: "C15_712_is_50",
+            18: "C15_712_is_60",
+            19: "AS4777_NZ",
+            20: "RD1699",
+            21: "Chile 2021",
+            22: "Israel",
+            23: "Czech_CEZ",
+            24: "UNE_206",
+            25: "EN50438_Poland",
+            26: "EN50438_Portugal",
+            27: "PEA",
+            28: "MEA",
+            29: "EN50549_Sweden",
+            30: "Philippines",
+            31: "EN50438_Slovenia",
+            32: "CEI0_16",
+            33: "G98",
+            34: "G99",
+            35: "EN50549_EU",
+            36: "Denmark2019_E",
+            37: "Suriname",
+            38: "EN50549_Romania",
+            39: "ACEA",
+        },
+        entity_registry_enabled_default=False,
+        allowedtypes=HYBRID | GEN2 | GEN3 | X3,
+        icon="mdi:dip-switch",
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="MateBox enabled",
+        key="matebox_enabled",
+        register=0x1E,
+        scale={
+            0: "Disabled",
+            1: "Enabled",
+        },
+        entity_registry_enabled_default=False,
+        allowedtypes=HYBRID | GEN4 | GEN5,
         icon="mdi:dip-switch",
     ),
     SolaXModbusSensorEntityDescription(
@@ -14073,7 +14163,7 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith(("P35G1", "P35A1")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3-IES 10-15kW P/G
             self.inverter_model = f"X3-IES-{seriesnumber[4:6]}kW"
-        elif seriesnumber.startswith(("H3BC15L", "H3BC15M", "H3BC20L", "H3BC20K", "H3BC25", "H3BC30")):
+        elif seriesnumber.startswith(("H3BC15L", "H3BC15M", "H3BC20K", "H3BC20L", "H3BC25", "H3BC30")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra C 3MPPT
             self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith(("H3BC15", "H3BC20")):
@@ -14091,7 +14181,7 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith("H3BD19"):
             invertertype = HYBRID | GEN5 | X3  # X3 Ultra D 19.9kW 2MPPT
             self.inverter_model = "X3-Ultra-19.9kW"
-        elif seriesnumber.startswith(("H3BF15L", "H3BF15K", "H3BF20L", "H3BF20K", "H3BF25", "H3BF30")):
+        elif seriesnumber.startswith(("H3BF15K", "H3BF15L", "H3BF15M", "H3BF20K", "H3BF20L", "H3BF25", "H3BF30")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra F 3MPPT
             self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith(("H3BF15", "H3BF20")):
@@ -14100,7 +14190,7 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith("H3BF19"):
             invertertype = HYBRID | GEN5 | X3  # X3 Ultra F 19.9kW 2MPPT
             self.inverter_model = "X3-Ultra-19.9kW"
-        elif seriesnumber.startswith(("H3BG15L", "H3BG20L", "H3BG20K", "H3BG25", "H3BG30")):
+        elif seriesnumber.startswith(("H3BG15L", "H3BG20K", "H3BG20L", "H3BG25", "H3BG30")):
             invertertype = HYBRID | GEN5 | MPPT3 | X3  # X3 Ultra G 3MPPT
             self.inverter_model = f"X3-Ultra-{seriesnumber[4:6]}kW"
         elif seriesnumber.startswith(("H3BG15", "H3BG20")):
