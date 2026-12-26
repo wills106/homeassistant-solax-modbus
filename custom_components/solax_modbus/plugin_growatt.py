@@ -11543,11 +11543,12 @@ SERIAL_PREFIX_TYPES = {
     "NFR": HYBRID | SPF | X1,  # SPE 8000 ES, 2 MPPT
     "WPD": AC | GEN3 | X1,  # SPA 3000TL BL AC, no PV MPPT
     # SPF
-    "YRE": HYBRID | SPF | X1,  # SPF 5000 ES, 1 MPPT
-    "TTJ": HYBRID | SPF | X1,  # SPF 5000 ES, 1 MPPT
-    "BNJ": HYBRID | SPF | X1,  # SPF 3000 TL LVM 24P, 1 MPPT
-    "KAM": HYBRID | SPF | X1,  # SPF 5000 ES observed live, 1 MPPT
-    "NUK": HYBRID | SPF | X1,  # SPF 12000T DVM-US MPV, 2 MPPT
+    # These cannot support VPP, and reading the version register triggers problematic side-effects (#2606)
+    "YRE": HYBRID | SPF | X1 | NO_VPP,  # SPF 5000 ES, 1 MPPT
+    "TTJ": HYBRID | SPF | X1 | NO_VPP,  # SPF 5000 ES, 1 MPPT
+    "BNJ": HYBRID | SPF | X1 | NO_VPP,  # SPF 3000 TL LVM 24P, 1 MPPT
+    "KAM": HYBRID | SPF | X1 | NO_VPP,  # SPF 5000 ES observed live, 1 MPPT
+    "NUK": HYBRID | SPF | X1 | NO_VPP,  # SPF 12000T DVM-US MPV, 2 MPPT
     # WIT
     "0PE": HYBRID | GEN4 | X3,  # WIT 8000-HU, 2 MPPT
     "0PC": HYBRID | GEN4 | X3,  # WIT 12000-HU, 2 MPPT
