@@ -32,7 +32,7 @@ def _matching_module1_descriptions(serial_number: str) -> dict[str, GrowattModbu
     return descriptions
 
 
-@pytest.mark.parametrize("serial_number", ["DLP1234567", "TSS0F4L1234", "AL1.0Z1234"])
+@pytest.mark.parametrize("serial_number", ["DLP1234567", "TSS0F4L1234", "AL1.0Z1234", "EGRKG61234"])
 def test_apx_bms1_module1_uses_input_registers(serial_number: str) -> None:
     expected_input_registers = {
         "bms_1_module_1_status": 5080,
