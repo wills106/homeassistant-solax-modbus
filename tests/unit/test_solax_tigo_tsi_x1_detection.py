@@ -16,6 +16,7 @@ from custom_components.solax_modbus.plugin_solax import GEN4, HYBRID, VPP, X1, p
         ("63130012345678", "X1-TIGO-TSI-3.0kW"),
         ("63150012345678", "X1-TIGO-TSI-5.0kW"),
         ("63160012345678", "X1-TIGO-TSI-6.0kW"),
+        ("H1060012345678", "X1-TIGO-TSI-6.0kW"),
     ],
 )
 async def test_tigo_tsi_x1_detection(mock_hub: Any, serial_number: str, expected_model: str) -> None:
