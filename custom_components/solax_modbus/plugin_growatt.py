@@ -23,8 +23,10 @@ from homeassistant.helpers.entity import (  # type: ignore[attr-defined]
 from custom_components.solax_modbus.const import (
     CONF_READ_DCB,
     CONF_READ_EPS,
+    CONF_READ_VPP,
     DEFAULT_READ_DCB,
     DEFAULT_READ_EPS,
+    DEFAULT_READ_VPP,
     REG_HOLDING,
     REG_INPUT,
     REGISTER_S16,
@@ -103,15 +105,13 @@ APX_BMS_INPUT = 0x800000
 TSS_BMS_INPUT = 0x1000000
 ALL_APX_BMS_REGISTER_GROUP = APX_BMS_INPUT | TSS_BMS_INPUT
 
-# Set during detection when the VPP protocol version register (30099) reports at least VPP_MIN_PROTOCOL_VERSION.
+# Set when read_vpp is enabled, and the inverter type does not assign NO_VPP.
 VPP = 0x2000000
-# Set when the inverter does NOT answer the VPP protocol version register. Use it on the non-VPP twin of an
-# entity (e.g. active_power_limit) so only one of the two is created. VPP and NO_VPP are one group.
+# Set when the inverter does NOT answer support VPP registers to prevent attempts to access them
 NO_VPP = 0x4000000
 ALL_VPP_GROUP = VPP | NO_VPP
 
 VPP_PROTOCOL_VERSION_REGISTER = 30099
-VPP_MIN_PROTOCOL_VERSION = 205  # 0 or a read error means no VPP support
 
 APX_BMS_INPUT_SERIAL_PREFIXES = ["DLP", "TSS", "AL1"]
 
@@ -2346,10 +2346,10 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         icon="mdi:solar-power-variant",
     ),
     GrowattModbusSensorEntityDescription(
-        name="VPP Protocol Version",
-        key="vpp_protocol_version",
-        register=30099,
-        scale=1,
+        name="VPP Modbus Protocol Version",
+        key="modbus_protocol_version",
+        unique_id_key="vpp_protocol_version",
+        register=VPP_PROTOCOL_VERSION_REGISTER,
         register_data_type=REGISTER_U16,
         device_group="vpp",
         allowedtypes=VPP,
@@ -11523,10 +11523,11 @@ FIRMWARE_PREFIX_TYPES = {
     "AL1": HYBRID | GEN4 | X1 | APX_BMS_INPUT,  # Hybrid TL-XH 2.5kW - 6kW (MIN)
     "DN1": HYBRID | GEN4 | X3,  # Hybrid TL3-XH (BP) 3kW - 10kW (MOD), 11kW - 30kW (MID)
     "V": HYBRID | GEN4 | X3,  # Hybrid TL3-XH 3kW - 10kW (MOD)
-    "067": HYBRID | SPF | X1,  # Hybrid SPF 5kW / SPF5000ES branch, treated as 1 MPPT
-    "113": HYBRID | SPF | X1,  # Hybrid SPF 5kW / SPF5000ES branch, treated as 1 MPPT
-    "500": HYBRID | SPF | X1,  # Hybrid SPF 5kW / SPF5000ES branch, treated as 1 MPPT
-    "040": HYBRID | SPF | X1,  # Hybrid SPF 5kW / SPF5000ES branch, treated as 1 MPPT
+    # These cannot support VPP, and reading the version register triggers problematic side-effects (#2606)
+    "067": HYBRID | SPF | X1 | NO_VPP,  # Hybrid SPF 5kW / SPF5000ES branch, treated as 1 MPPT.
+    "113": HYBRID | SPF | X1 | NO_VPP,  # Hybrid SPF 5kW / SPF5000ES branch, treated as 1 MPPT.
+    "500": HYBRID | SPF | X1 | NO_VPP,  # Hybrid SPF 5kW / SPF5000ES branch, treated as 1 MPPT.
+    "040": HYBRID | SPF | X1 | NO_VPP,  # Hybrid SPF 5kW / SPF5000ES branch, treated as 1 MPPT.
 }
 
 
@@ -11539,30 +11540,32 @@ def _inverter_type_from_prefix(identifier: str | None, prefix_types: dict[str, i
     return 0
 
 
-async def async_read_vpp_protocol_version(hub: Any) -> int | None:
+def _ensure_hub_data(hub: Any) -> dict[str, Any]:
+    """Return hub.data, creating it for lightweight test hubs."""
+    data = getattr(hub, "data", None)
+    if not isinstance(data, dict):
+        data = {}
+        hub.data = data
+    return data
+
+
+async def async_read_vpp_protocol_version(hub: Any) -> None:
     """Read the VPP protocol version (holding register 30099); None when the inverter does not answer."""
+    data = _ensure_hub_data(hub)
     try:
         res = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=VPP_PROTOCOL_VERSION_REGISTER, count=1)
         if not res or res.isError():
-            return None
-        return int(res.registers[0])
+            hub.modbus_protocol_version = None
+            data.pop("modbus_protocol_version", None)
+            _LOGGER.info("%s: Inverter does not report protocol version. Some VPP features will be unavailable.", hub.name)
+            return
+        version = int(res.registers[0])
+        hub.modbus_protocol_version = version
+        data["modbus_protocol_version"] = version
+        _LOGGER.info("%s: VPP protocol version detected: %s", hub.name, version)
     except Exception:
         _LOGGER.debug("%s: reading the VPP protocol version failed", hub.name, exc_info=True)
-        return None
-
-
-async def async_vpp_supported(hub: Any) -> bool:
-    """True when register 30099 reports a VPP protocol version of at least VPP_MIN_PROTOCOL_VERSION."""
-    version = await async_read_vpp_protocol_version(hub)
-    supported = version is not None and version >= VPP_MIN_PROTOCOL_VERSION
-    _LOGGER.info(
-        "%s: VPP protocol version %s (minimum %d): VPP %s",
-        hub.name,
-        version,
-        VPP_MIN_PROTOCOL_VERSION,
-        "enabled" if supported else "disabled",
-    )
-    return supported
+        return
 
 
 @dataclass(kw_only=True)
@@ -11602,14 +11605,14 @@ class growatt_plugin(plugin_base):
         if invertertype > 0:
             read_eps = configdict.get(CONF_READ_EPS, DEFAULT_READ_EPS)
             read_dcb = configdict.get(CONF_READ_DCB, DEFAULT_READ_DCB)
+            read_vpp = configdict.get(CONF_READ_VPP, DEFAULT_READ_VPP)
             if read_eps:
                 invertertype = invertertype | EPS
             if read_dcb:
                 invertertype = invertertype | DCB
-            if await async_vpp_supported(hub):
+            if read_vpp and (invertertype & NO_VPP):
                 invertertype = invertertype | VPP
-            else:
-                invertertype = invertertype | NO_VPP
+                await async_read_vpp_protocol_version(hub)
 
         return invertertype
 
