@@ -11606,7 +11606,8 @@ class growatt_plugin(plugin_base):
                 invertertype = invertertype | EPS
             if read_dcb:
                 invertertype = invertertype | DCB
-            if await async_vpp_supported(hub):
+            # SPF does not answer 30099, and reading it was reported to start AC charging (#2606)
+            if not invertertype & SPF and await async_vpp_supported(hub):
                 invertertype = invertertype | VPP
             else:
                 invertertype = invertertype | NO_VPP
