@@ -7,6 +7,7 @@ import importlib
 import json
 import logging
 import math
+import numbers
 import struct
 import time as _mtime
 from bisect import bisect_right
@@ -1589,6 +1590,13 @@ class SolaXModbusHub:
     @seriesnumber.setter
     def seriesnumber(self, nr: str) -> None:
         self._seriesnumber = nr
+
+    @property
+    def powerlimit(self) -> int | None:
+        """Get the hub configured inverter power limit in Watts"""
+        if not isinstance(self.inverterPowerKw, numbers.Real):
+            return None
+        return int(float(self.inverterPowerKw) * 1000)
 
     @property
     def name(self) -> str:

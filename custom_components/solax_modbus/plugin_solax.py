@@ -1,6 +1,6 @@
 import logging
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from time import time
 from typing import Any
@@ -62,7 +62,9 @@ from custom_components.solax_modbus.const import (
     BaseModbusTimeEntityDescription,
     autorepeat_remaining,
     autorepeat_stop,
+    cart2pol,
     plugin_base,
+    pol2cart,
     scale_function_clamp_positive,
     value_function_disable_enable,
     value_function_enable_disable,
@@ -216,6 +218,16 @@ def validate_register_data(descr: Any, value: Any, datadict: dict[str, Any]) -> 
         pm_last_known_values[descr.key] = value
 
     return value
+
+
+def _clamp_vpp_apparent_power(inverter_limit: int, active_power: int, reactive_power: int) -> tuple[int, int, bool]:
+    apparent_power, power_angle = cart2pol(active_power, reactive_power)
+    was_clamped = apparent_power > inverter_limit
+    if was_clamped:
+        clamped_active_power, clamped_reactive_power = pol2cart(inverter_limit, power_angle)
+        active_power = int(clamped_active_power)
+        reactive_power = int(clamped_reactive_power)
+    return (active_power, reactive_power, was_clamped)
 
 
 # ======================= end of bitmask handling code =============================================
@@ -388,6 +400,18 @@ AUTOREPEAT_VPP_LOCAL_OUTPUTS = [
 ]
 
 
+DIRECT_VPP_PARAMETER_MODES_GEN3: dict[str, tuple[int, ...]] = {
+    "remotecontrol_active_power_direct": (1,),
+    "remotecontrol_reactive_power_direct": (1,),
+    "remotecontrol_active_power_l1_direct": (2,),
+    "remotecontrol_active_power_l2_direct": (2,),
+    "remotecontrol_active_power_l3_direct": (2,),
+    "remotecontrol_reactive_power_l1_direct": (2,),
+    "remotecontrol_reactive_power_l2_direct": (2,),
+    "remotecontrol_reactive_power_l3_direct": (2,),
+}
+
+
 DIRECT_VPP_PARAMETER_MODES: dict[str, tuple[int, ...]] = {
     "remote_control_target_set_type_direct": (1, 2, 3, 4, 5, 6, 7),
     "remotecontrol_active_power_direct": (1,),
@@ -409,15 +433,115 @@ DIRECT_VPP_PARAMETER_MODES: dict[str, tuple[int, ...]] = {
 }
 
 
-def _direct_vpp_descriptions() -> dict[str, BaseModbusNumberEntityDescription | BaseModbusSelectEntityDescription]:
+def _direct_vpp_descriptions(
+    parameters: dict[str, tuple[int, ...]],
+) -> dict[str, BaseModbusNumberEntityDescription | BaseModbusSelectEntityDescription]:
     descriptions: dict[str, BaseModbusNumberEntityDescription | BaseModbusSelectEntityDescription] = {
-        description.key: description for description in NUMBER_TYPES if description.key in DIRECT_VPP_PARAMETER_MODES
+        description.key: description for description in NUMBER_TYPES if description.key in parameters
     }
-    descriptions.update((description.key, description) for description in SELECT_TYPES if description.key in DIRECT_VPP_PARAMETER_MODES)
+    descriptions.update((description.key, description) for description in SELECT_TYPES if description.key in parameters)
     return descriptions
 
 
-def build_direct_vpp_command(mode: int, data: dict[str, Any], *, allow_defaults: bool = True) -> tuple[int, list[tuple[str, int]]]:
+def _direct_vpp_value(
+    mode: int,
+    data: dict[str, Any],
+    parameters: dict[str, tuple[int, ...]],
+    descriptions: dict[str, BaseModbusNumberEntityDescription | BaseModbusSelectEntityDescription],
+    allow_defaults: bool,
+    key: str,
+) -> int:
+    if mode not in parameters[key]:
+        return 0
+    description = descriptions[key]
+    parameter = data.get(key)
+    if parameter is None and allow_defaults:
+        parameter = description.initvalue
+    if parameter is None:
+        if not allow_defaults:
+            raise HomeAssistantError(
+                f"Direct VPP parameter '{description.name}' is unknown. "
+                "Configure the direct VPP targets and select the mode before updating an already active command."
+            )
+        raise HomeAssistantError(f"Set '{description.name}' before enabling direct VPP mode {mode}")
+    if isinstance(description, BaseModbusSelectEntityDescription) and description.option_dict and isinstance(parameter, str):
+        raw_option = {label: raw for raw, label in description.option_dict.items()}.get(parameter)
+        if raw_option is not None:
+            parameter = raw_option
+    try:
+        return int(parameter)
+    except (TypeError, ValueError, OverflowError) as ex:
+        raise HomeAssistantError(f"Invalid direct VPP parameter '{description.name}': {parameter!r}") from ex
+
+
+def _build_direct_vpp_command_gen3(mode: int, data: dict[str, Any], allow_defaults: bool = True) -> tuple[int, list[tuple[str, int]]]:
+    """Build one complete GEN3 direct VPP command, without starting an autorepeat loop.
+
+    SolaX requires FC16 over 0x7C..0x80 for mode 1 and 0x81..0x87 for mode 2
+    """
+    if mode not in range(3):
+        raise HomeAssistantError(f"Unsupported direct VPP mode: {mode}")
+    if mode == 0:
+        # Disable through ModbusPowerControl.
+        # Do not require configured targets just to stop remote control.
+        return 0x7C, [(REGISTER_U16, 0), (REGISTER_S32, 0), (REGISTER_S32, 0)]
+
+    descriptions = _direct_vpp_descriptions(DIRECT_VPP_PARAMETER_MODES_GEN3)
+
+    def value(key: str) -> int:
+        return _direct_vpp_value(mode, data, DIRECT_VPP_PARAMETER_MODES_GEN3, descriptions, allow_defaults, key)
+
+    # Are we dealing with total or individual phases
+    is_total = mode == 1
+    if is_total:
+        active_power = [value("remotecontrol_active_power_direct")]
+        reactive_power = [value("remotecontrol_reactive_power_direct")]
+    else:
+        active_power = [
+            value("remotecontrol_active_power_l1_direct"),
+            value("remotecontrol_active_power_l2_direct"),
+            value("remotecontrol_active_power_l3_direct"),
+        ]
+        reactive_power = [
+            value("remotecontrol_reactive_power_l1_direct"),
+            value("remotecontrol_reactive_power_l2_direct"),
+            value("remotecontrol_reactive_power_l3_direct"),
+        ]
+
+    # For GEN3 we must apply hard limit checks on the inverter power settings to match
+    # the rating of the device. Testing shows it can otherwise overload the inverter.
+    inverter_limit = data.get("hub_total_system_capacity")
+    if inverter_limit is not None:
+        # If we have a limit applied, clamp the total apparent power to the inverter limit
+        # holding the same power factor (for most people reactive power will be set to 0
+        # so this is essentially just clamping active power, but the option is there).
+        # If running per-phase, sum all individual phase powers to check against total.
+        total_active_power, total_reactive_power, was_clamped = _clamp_vpp_apparent_power(inverter_limit, sum(active_power), sum(reactive_power))
+        if was_clamped:
+            # Because this is a manual control, the user must correct this situation.
+            # Do not blindly issue the clamped command as this may not be what the user wants.
+            raise HomeAssistantError(
+                f"Apparent power selected in direct VPP mode exceeds inverter limits (±{inverter_limit}W). For same power factor, limit total active power to {total_active_power}W and total reactive power to {total_reactive_power}W"
+            )
+
+    if not is_total:
+        return 0x81, [
+            (REGISTER_U16, mode),
+            (REGISTER_S16, active_power[0]),
+            (REGISTER_S16, active_power[1]),
+            (REGISTER_S16, active_power[2]),
+            (REGISTER_S16, reactive_power[0]),
+            (REGISTER_S16, reactive_power[1]),
+            (REGISTER_S16, reactive_power[2]),
+        ]
+    return 0x7C, [
+        (REGISTER_U16, mode),
+        (REGISTER_S32, active_power[0]),
+        (REGISTER_S32, reactive_power[0]),
+    ]
+
+
+def _build_direct_vpp_command(mode: int, data: dict[str, Any], allow_defaults: bool = True) -> tuple[int, list[tuple[str, int]]]:
     """Build one complete direct VPP command, without starting an autorepeat loop.
 
     SolaX requires FC16 over 0x7C..0x88 for modes 1..3 and 0x7C..0x8A
@@ -431,30 +555,10 @@ def build_direct_vpp_command(mode: int, data: dict[str, Any], *, allow_defaults:
         # Do not require configured targets just to stop remote control.
         return 0x7C, [(REGISTER_U16, 0)] * 13
 
-    descriptions = _direct_vpp_descriptions()
+    descriptions = _direct_vpp_descriptions(DIRECT_VPP_PARAMETER_MODES)
 
     def value(key: str) -> int:
-        if mode not in DIRECT_VPP_PARAMETER_MODES[key]:
-            return 0
-        description = descriptions[key]
-        parameter = data.get(key)
-        if parameter is None and allow_defaults:
-            parameter = description.initvalue
-        if parameter is None:
-            if not allow_defaults:
-                raise HomeAssistantError(
-                    f"Direct VPP parameter '{description.name}' is unknown. "
-                    "Configure the direct VPP targets and select the mode before updating an already active command."
-                )
-            raise HomeAssistantError(f"Set '{description.name}' before enabling direct VPP mode {mode}")
-        if isinstance(description, BaseModbusSelectEntityDescription) and description.option_dict and isinstance(parameter, str):
-            raw_option = {label: raw for raw, label in description.option_dict.items()}.get(parameter)
-            if raw_option is not None:
-                parameter = raw_option
-        try:
-            return int(parameter)
-        except (TypeError, ValueError, OverflowError) as ex:
-            raise HomeAssistantError(f"Invalid direct VPP parameter '{description.name}': {parameter!r}") from ex
+        return _direct_vpp_value(mode, data, DIRECT_VPP_PARAMETER_MODES, descriptions, allow_defaults, key)
 
     if mode == 8:
         return 0xA0, [
@@ -492,14 +596,19 @@ def build_direct_vpp_command(mode: int, data: dict[str, Any], *, allow_defaults:
     return 0x7C, payload
 
 
-async def async_write_direct_vpp(
+async def _async_write_direct_vpp(
     hub: Any,
     unit: int,
     description: BaseModbusNumberEntityDescription | BaseModbusSelectEntityDescription,
     parameter: int | float,
+    all_parameters: dict[str, tuple[int, ...]],
+    max_mode: int,
+    readback_type: str,
+    readback_address: int,
+    build_command: Callable[[int, dict[str, Any], bool], tuple[int, list[tuple[str, int]]]],
 ) -> None:
     """Apply parameter edits immediately, but never activate a mode implicitly."""
-    is_parameter = description.key in DIRECT_VPP_PARAMETER_MODES
+    is_parameter = description.key in all_parameters
     # Serialize the complete read/build/write transaction with other direct VPP
     # changes and polling (including the existing autorepeat controllers).
     async with hub._poll_data_lock:
@@ -510,25 +619,32 @@ async def async_write_direct_vpp(
             hub._encode_write_value(parameter, description.register_data_type or REGISTER_U16, single_register=False)
             # A select's optimistic state can outlive VPP's timeout. Ask the
             # inverter instead, using the existing Modbus Power Control readback.
-            response = await hub.async_read_input_registers(unit=unit, address=0x100, count=1)
+            if readback_type == "input":
+                response = await hub.async_read_input_registers(unit=unit, address=readback_address, count=1)
+            else:
+                response = await hub.async_read_holding_registers(unit=unit, address=readback_address, count=1)
             try:
-                valid_mode = response is not None and not response.isError() and len(response.registers) == 1 and response.registers[0] in range(10)
+                valid_mode = (
+                    response is not None and not response.isError() and len(response.registers) == 1 and response.registers[0] in range(max_mode + 1)
+                )
             except (AttributeError, TypeError):
                 valid_mode = False
             if not valid_mode:
-                raise HomeAssistantError("Cannot read the active SolaX VPP mode (input register 0x100); no VPP command was sent")
+                raise HomeAssistantError(
+                    f"Cannot read the active SolaX VPP mode ({readback_type} register 0x{readback_address:02X}); no VPP command was sent"
+                )
             mode = int(response.registers[0])
         else:
             mode = int(parameter)
 
         data = hub.data | {description.key: parameter}
-        if not is_parameter or mode in DIRECT_VPP_PARAMETER_MODES[description.key]:
-            address, payload = build_direct_vpp_command(mode, data, allow_defaults=not is_parameter)
+        if not is_parameter or mode in all_parameters[description.key]:
+            address, payload = build_command(mode, data, not is_parameter)
             await hub.async_write_registers_multi(unit=unit, address=address, payload=payload)
             # Remember the complete successful command, including defaults from
             # explicit activation, for later edits and Home Assistant restarts.
-            for key, field in _direct_vpp_descriptions().items():
-                if mode in DIRECT_VPP_PARAMETER_MODES[key]:
+            for key, field in _direct_vpp_descriptions(all_parameters).items():
+                if mode in all_parameters[key]:
                     hub.data[key] = data[key] if data.get(key) is not None else field.initvalue
                     entity = hub.numberEntities.get(key) or hub.selectEntities.get(key)
                     if entity is not None and entity.hass is not None and entity.enabled:
@@ -541,6 +657,26 @@ async def async_write_direct_vpp(
         hub.data[description.key] = parameter
 
 
+async def async_write_direct_vpp_gen3(
+    hub: Any,
+    unit: int,
+    description: BaseModbusNumberEntityDescription | BaseModbusSelectEntityDescription,
+    parameter: int | float,
+) -> None:
+    await _async_write_direct_vpp(
+        hub, unit, description, parameter, DIRECT_VPP_PARAMETER_MODES_GEN3, 2, "holding", 0xA6, _build_direct_vpp_command_gen3
+    )
+
+
+async def async_write_direct_vpp(
+    hub: Any,
+    unit: int,
+    description: BaseModbusNumberEntityDescription | BaseModbusSelectEntityDescription,
+    parameter: int | float,
+) -> None:
+    await _async_write_direct_vpp(hub, unit, description, parameter, DIRECT_VPP_PARAMETER_MODES, 9, "input", 0x100, _build_direct_vpp_command)
+
+
 DEFAULT_FILTER_SMOOTING_FACTOR = 5
 
 
@@ -550,7 +686,69 @@ def autorepeat_setpoint_filter(current_value: int, desired_value: int, steps: in
     return int((current_value * (steps - 1) + desired_value) / steps)
 
 
-def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadict: dict[str, Any]) -> dict[str, Any]:
+def _build_autorepeat_vpp_command_gen3(datadict: dict[str, Any], power_control: str, active_power: int, reactive_power: int) -> list[tuple[str, Any]]:
+    # If power control is disabled, force active/reactive to 0.
+    if power_control == "Disabled":
+        active_power = 0
+        reactive_power = 0
+
+    # For GEN3 we must apply hard limits on the inverter power settings to match
+    # the rating of the device. Testing shows it can otherwise overload the inverter.
+    inverter_limit = datadict.get("hub_total_system_capacity")
+    if inverter_limit is not None:
+        # If we have a limit applied, clamp the total apparent power to the inverter limit
+        # holding the same power factor (for most people reactive power will be set to 0
+        # so this is essentially just clamping active power, but the option is there).
+        old_active_power = active_power
+        old_reactive_power = reactive_power
+        active_power, reactive_power, was_clamped = _clamp_vpp_apparent_power(inverter_limit, active_power, reactive_power)
+        if was_clamped:
+            _LOGGER.debug(
+                "[Mode1 Remote Control] Clamping inverter set-point to system limits (±%sW). Active: %sW (was %sW), Reactive: %sW (was %sW)",
+                inverter_limit,
+                active_power,
+                old_active_power,
+                reactive_power,
+                old_reactive_power,
+            )
+
+    # Send the whole control packet
+    return [
+        ("remotecontrol_power_control", power_control),
+        ("remotecontrol_active_power", active_power),
+        ("remotecontrol_reactive_power", reactive_power),
+    ]
+
+
+def _build_autorepeat_vpp_command(datadict: dict[str, Any], power_control: str, active_power: int, reactive_power: int) -> list[tuple[str, Any]]:
+    # If power control is disabled, just write the disabled flag.
+    if power_control == "Disabled":
+        return [("remotecontrol_power_control", "Disabled")]
+    # Otherwise send the whole control packet
+    set_type = datadict.get("remotecontrol_set_type", "Set")
+    rc_duration = datadict.get("remotecontrol_duration", 20)
+    rc_timeout = datadict.get("remotecontrol_timeout", 0)
+    reap_up = datadict.get("reactive_power_upper", 0)
+    reap_lo = datadict.get("reactive_power_lower", 0)
+    return [
+        ("remotecontrol_power_control", power_control),
+        ("remotecontrol_set_type", set_type),
+        ("remotecontrol_active_power", active_power),
+        ("remotecontrol_reactive_power", max(min(reap_up, reactive_power), reap_lo)),
+        ("remotecontrol_duration", rc_duration),
+        (REGISTER_U16, 0),  # dummy target soc
+        (REGISTER_U32, 0),  # dummy target energy Wh
+        (REGISTER_S32, 0),  # dummy target charge/discharge power
+        ("remotecontrol_timeout", rc_timeout),
+    ]
+
+
+def _autorepeat_function_remotecontrol_recompute(
+    initval: int,
+    descr: Any,
+    datadict: dict[str, Any],
+    build_command: Callable[[dict[str, Any], str, int, int], list[tuple[str, Any]]],
+) -> dict[str, Any]:
     """Remote control power calculations for SolaX inverters - Redesigned Implementation.
 
     This function implements the redesigned remote control calculations based on clear
@@ -570,19 +768,14 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
     # terminate expiring loop by disabling remotecontrol
     if initval == BUTTONREPEAT_POST:
         datadict["remotecontrol_current_inverter_power"] = None
-        return {"action": WRITE_MULTI_MODBUS, "data": [("remotecontrol_power_control", "Disabled")]}
+        return {"action": WRITE_MULTI_MODBUS, "data": build_command(datadict, "Disabled", 0, 0)}
 
     # Get control parameters
     power_control = datadict.get("remotecontrol_power_control", "Disabled")
-    set_type = datadict.get("remotecontrol_set_type", "Set")
     target = datadict.get("remotecontrol_active_power", 0)
     reactive_power = datadict.get("remotecontrol_reactive_power", 0)
-    rc_duration = datadict.get("remotecontrol_duration", 20)
-    reap_up = datadict.get("reactive_power_upper", 0)
-    reap_lo = datadict.get("reactive_power_lower", 0)
     import_limit = datadict.get("remotecontrol_import_limit", 20000)
     export_limit = datadict.get("export_control_user_limit", 20000)
-    rc_timeout = datadict.get("remotecontrol_timeout", 0)
 
     # Get power measurements
     measured_power = datadict.get("measured_power", 0)  # Grid power (positive = import, negative = export)
@@ -884,18 +1077,7 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
         )
 
     # Prepare result data
-    res = [
-        ("remotecontrol_power_control", power_control),
-        ("remotecontrol_set_type", set_type),
-        ("remotecontrol_active_power", ap_target),
-        ("remotecontrol_reactive_power", max(min(reap_up, reactive_power), reap_lo)),
-        ("remotecontrol_duration", rc_duration),
-        (REGISTER_U16, 0),  # dummy target soc
-        (REGISTER_U32, 0),  # dummy target energy Wh
-        (REGISTER_S32, 0),  # dummy target charge/discharge power
-        ("remotecontrol_timeout", rc_timeout),
-    ]
-
+    res = build_command(datadict, power_control, ap_target, reactive_power)
     if power_control == "Disabled":
         datadict["remotecontrol_current_inverter_power"] = None
         _LOGGER.info("Stopping mode 1 loop by disabling mode 1")
@@ -905,6 +1087,14 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
     datadict["remotecontrol_current_inverter_power"] = ap_target
     _LOGGER.debug("Evaluated remotecontrol_trigger: corrected/clamped values: %s", res)
     return {"action": WRITE_MULTI_MODBUS, "data": res}
+
+
+def autorepeat_function_remotecontrol_recompute_gen3(initval: int, descr: Any, datadict: dict[str, Any]) -> dict[str, Any]:
+    return _autorepeat_function_remotecontrol_recompute(initval, descr, datadict, _build_autorepeat_vpp_command_gen3)
+
+
+def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadict: dict[str, Any]) -> dict[str, Any]:
+    return _autorepeat_function_remotecontrol_recompute(initval, descr, datadict, _build_autorepeat_vpp_command)
 
 
 def autorepeat_bms_charge(datadict: dict[str, Any], battery_capacity: float, max_charge_soc: float, available: float) -> tuple[int, int, int, int]:
@@ -1000,7 +1190,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         battery_charge = datadict.get("pm_battery_power_charge", 0)
         houseload = datadict.get("pm_total_house_load", 0)  # Use the calculated PM house load or value from external sensor
         houseload_alt = houseload
-        inverter_limit = datadict.get("remotecontrol_pm_inverter_limit", 60000)  # Limit set in localDataCallback.
+        inverter_limit = datadict.get("hub_total_system_capacity", 60000)  # Limit set in localDataCallback.
     elif parallel_setting == "Slave":
         # Slaves should not execute remote control
         _LOGGER.debug("[Mode8 Remote Control] Parallel mode detected (Slave): skipping remote control")
@@ -1635,8 +1825,9 @@ def value_function_remotecontrol_autorepeat_remaining(initval: int, descr: Any, 
     return max(mode_1to7, mode_8to9)
 
 
-def value_function_remotecontrol_current_power(initval: int, descr: Any, datadict: dict[str, Any]) -> Any:
-    # do not convert to int(); None is a valid value and is returned if VPP is inactive
+def value_function_fetch_local_data(initval: int, descr: Any, datadict: dict[str, Any]) -> Any:
+    """Fetches the descriptors value from the local data dictionary"""
+    # do not convert to int(); None is a valid value
     return datadict.get(descr.key, 0)
 
 
@@ -2196,6 +2387,28 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         autorepeat_cadence=("measured_power", "pv_power_total", "inverter_power", "pm_total_inverter_power"),
     ),
     SolaxModbusButtonEntityDescription(
+        name="Trigger (Mode 1)",
+        key="remotecontrol_trigger",
+        device_group="vpp",
+        register=0x7C,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        write_method=WRITE_MULTI_MODBUS,
+        icon="mdi:battery-clock",
+        value_function=autorepeat_function_remotecontrol_recompute_gen3,
+        autorepeat="remotecontrol_autorepeat_duration",
+        depends_on=["battery_capacity", "measured_power"],
+        autorepeat_control="remotecontrol_power_control",
+        autorepeat_dependencies=(
+            "export_control_user_limit",
+            "pv_power_total",
+            "inverter_power",
+            "battery_power_charge",
+            "house_load",
+        ),
+        autorepeat_optional_dependencies=("generator_power", "hub_total_system_capacity"),
+        autorepeat_cadence=("measured_power", "pv_power_total", "inverter_power"),
+    ),
+    SolaxModbusButtonEntityDescription(
         name="Trigger (Mode 8)",
         key="powercontrolmode8_trigger",
         device_group="vpp",
@@ -2259,12 +2472,13 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         icon="mdi:battery-alert-variant",
     ),
     SolaxModbusButtonEntityDescription(
-        name="Grid Export",
+        name="Legacy Manual Mode Trigger",
         key="grid_export",
+        device_group="vpp_direct",
         register=0x51,
         icon="mdi:home-export-outline",
         command=1,
-        allowedtypes=AC | HYBRID | GEN3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
         entity_category=EntityCategory.CONFIG,
     ),
     #####
@@ -2407,10 +2621,10 @@ MAX_EXPORT: list[tuple[str, int | float]] = [
     ("U37", 3700),  # Gen2 X1 SK-SU
     ("L50E", 4600),  # Gen2 X1 SK-TL
     ("U50", 4600),  # Gen2 X1 SK-SU
-    ("H1E30", 5000),  # Gen3 X1
-    ("H1E37", 5000),  # Gen3 X1
-    ("H1E46", 6000),  # Gen3 X1
-    ("H1E5", 6000),  # Gen3 X1
+    ("H1E30", 3000),  # Gen3 X1
+    ("H1E37", 3700),  # Gen3 X1
+    ("H1E46", 4600),  # Gen3 X1
+    ("H1E5", 5000),  # Gen3 X1
     ("H1I30", 5000),  # Gen3 X1
     ("H1I37", 5000),  # Gen3 X1
     ("H1I46", 6000),  # Gen3 X1
@@ -2570,7 +2784,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         name="Active Power (Mode 1)",
         key="remotecontrol_active_power",
         device_group="vpp",
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | VPP,
         native_min_value=-30000,
         native_max_value=30000,
         native_step=1,
@@ -2588,7 +2802,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         key="remotecontrol_reactive_power",
         device_group="vpp",
         register_data_type=REGISTER_S32,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | VPP,
         native_min_value=-4000,
         native_max_value=4000,
         native_step=1,
@@ -2632,6 +2846,22 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
+        name="Total Run Time (Mode 1)",
+        key="remotecontrol_autorepeat_duration",
+        device_group="vpp",
+        register_data_type=REGISTER_U16,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        icon="mdi:home-clock",
+        initvalue=0,  # seconds -
+        native_min_value=0,
+        native_max_value=172800,
+        native_step=1,
+        fmt="i",
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        write_method=WRITE_DATA_LOCAL,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
         name="Import Limit (Mode 1/8)",
         key="remotecontrol_import_limit",
         device_group="vpp",
@@ -2639,6 +2869,22 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         # Local mains-connection limit: use the data type's maximum, not the inverter rating.
         native_min_value=0,
         native_step=1,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=NumberDeviceClass.POWER,
+        initvalue=20000,
+        register_data_type=REGISTER_S32,
+        write_method=WRITE_DATA_LOCAL,
+        fmt="i",
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Import Limit (Mode 1)",
+        key="remotecontrol_import_limit",
+        device_group="vpp",
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        # Local mains-connection limit: use the data type's maximum, not the inverter rating.
+        native_min_value=0,
+        native_step=100,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
         initvalue=20000,
@@ -3141,8 +3387,9 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         icon="mdi:battery-sync",
     ),
     SolaxModbusNumberEntityDescription(
-        name="Grid Export Limit",
+        name="Legacy Manual Mode Power",
         key="grid_export_limit",
+        device_group="vpp_direct",
         register=0x52,
         fmt="i",
         native_min_value=-6000,
@@ -3150,7 +3397,9 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_step=1,
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=NumberDeviceClass.POWER,
-        allowedtypes=AC | HYBRID | GEN3,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
         icon="mdi:home-export-outline",
     ),
     SolaxModbusNumberEntityDescription(
@@ -3552,6 +3801,26 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
+        name="Active Power (Mode 1)",
+        key="remotecontrol_active_power_direct",
+        register_data_type=REGISTER_S32,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x7E,
+        native_min_value=-30000,
+        native_max_value=30000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=NumberDeviceClass.POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
         name="Reactive Power (Mode 1)",
         key="remotecontrol_reactive_power_direct",
         register_data_type=REGISTER_S32,
@@ -3567,6 +3836,26 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Reactive Power (Mode 1)",
+        key="remotecontrol_reactive_power_direct",
+        register_data_type=REGISTER_S32,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x80,
+        native_min_value=-4000,
+        native_max_value=4000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfReactivePower.VOLT_AMPERE_REACTIVE,
+        device_class=NumberDeviceClass.REACTIVE_POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -3639,6 +3928,126 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         write_method=WRITE_DATA_LOCAL,
         async_write_function=async_write_direct_vpp,
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Active Power L1 (Mode 2)",
+        key="remotecontrol_active_power_l1_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x82,
+        native_min_value=-30000,
+        native_max_value=30000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=NumberDeviceClass.POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Active Power L2 (Mode 2)",
+        key="remotecontrol_active_power_l2_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x83,
+        native_min_value=-30000,
+        native_max_value=30000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=NumberDeviceClass.POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Active Power L3 (Mode 2)",
+        key="remotecontrol_active_power_l3_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x84,
+        native_min_value=-30000,
+        native_max_value=30000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=NumberDeviceClass.POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Reactive Power L1 (Mode 2)",
+        key="remotecontrol_reactive_power_l1_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x85,
+        native_min_value=-4000,
+        native_max_value=4000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfReactivePower.VOLT_AMPERE_REACTIVE,
+        device_class=NumberDeviceClass.REACTIVE_POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Reactive Power L2 (Mode 2)",
+        key="remotecontrol_reactive_power_l2_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x86,
+        native_min_value=-4000,
+        native_max_value=4000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfReactivePower.VOLT_AMPERE_REACTIVE,
+        device_class=NumberDeviceClass.REACTIVE_POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Reactive Power L3 (Mode 2)",
+        key="remotecontrol_reactive_power_l3_direct",
+        register_data_type=REGISTER_S16,
+        fmt="i",
+        device_group="vpp_direct",
+        register=0x87,
+        native_min_value=-4000,
+        native_max_value=4000,
+        native_step=100,
+        native_unit_of_measurement=UnitOfReactivePower.VOLT_AMPERE_REACTIVE,
+        device_class=NumberDeviceClass.REACTIVE_POWER,
+        initvalue=0,
+        max_exceptions=MAX_EXPORT,  # Note: GEN3 doesn't limit the VPP command to its own rating so
+        min_exceptions_minus=MAX_EXPORT,  # without this it is possible to overload the inverter output!
+        write_method=WRITE_DATA_LOCAL,
+        async_write_function=async_write_direct_vpp_gen3,
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
@@ -4198,7 +4607,7 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
             # 2: "Enabled Quantity Control",
             # 3: "Enabled SOC Target Control",
         },
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | VPP,
         initvalue=0,  # Disabled
         icon="mdi:transmission-tower",
     ),
@@ -4407,19 +4816,57 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
         icon="mdi:meter-electric",
     ),
     SolaxModbusSelectEntityDescription(
-        name="Export Duration",
-        key="export_duration",
+        name="Safety Timeout (Mode 1)",
+        key="export_duration_vpp",
+        sensor_key="export_duration",
+        device_group="vpp",
         register=0x9F,
         option_dict={
             4: "Default",
+            300: "5 Minutes",
+            600: "10 Minutes",
             900: "15 Minutes",
             1800: "30 Minutes",
             2700: "45 Minutes",
             3600: "60 Minutes",
             5400: "90 Minutes",
             7200: "120 Minutes",
+            10800: "3 Hours",
+            14400: "4 Hours",
+            21600: "6 Hours",
+            28800: "8 Hours",
+            43200: "12 Hours",
+            57600: "16 Hours",
+            65535: "Until Stopped",
         },
-        allowedtypes=AC | HYBRID | GEN3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        entity_category=EntityCategory.CONFIG,
+        icon="mdi:home-clock",
+    ),
+    SolaxModbusSelectEntityDescription(
+        name="Duration (Mode 1)",
+        key="export_duration",
+        device_group="vpp_direct",
+        register=0x9F,
+        option_dict={
+            4: "Default",
+            300: "5 Minutes",
+            600: "10 Minutes",
+            900: "15 Minutes",
+            1800: "30 Minutes",
+            2700: "45 Minutes",
+            3600: "60 Minutes",
+            5400: "90 Minutes",
+            7200: "120 Minutes",
+            10800: "3 Hours",
+            14400: "4 Hours",
+            21600: "6 Hours",
+            28800: "8 Hours",
+            43200: "12 Hours",
+            57600: "16 Hours",
+            65535: "Until Stopped",
+        },
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
         entity_category=EntityCategory.CONFIG,
         icon="mdi:home-export-outline",
     ),
@@ -4586,6 +5033,36 @@ SELECT_TYPES: Sequence["SolaxModbusSelectEntityDescription"] = [
             7: "Self-Consume - Charge Only Mode",
         },
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        initvalue=0,  # Disabled
+        icon="mdi:transmission-tower",
+    ),
+    SolaxModbusSelectEntityDescription(
+        name="Control Mode (Mode 1)",
+        key="modbus_power_control_direct",
+        device_group="vpp_direct",
+        register=0x7C,
+        write_method=WRITE_MULTI_MODBUS,
+        async_write_function=async_write_direct_vpp_gen3,
+        option_dict={
+            0: "Disabled",
+            1: "Enable Power Control Mode",
+        },
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
+        initvalue=0,  # Disabled
+        icon="mdi:transmission-tower",
+    ),
+    SolaxModbusSelectEntityDescription(
+        name="Control Mode (Mode 2)",
+        key="modbus_power_control_split_direct",
+        device_group="vpp_direct",
+        register=0x81,
+        write_method=WRITE_MULTI_MODBUS,
+        async_write_function=async_write_direct_vpp_gen3,
+        option_dict={
+            0: "Disabled",
+            2: "Enable Split Phase Mode",
+        },
+        allowedtypes=AC | HYBRID | GEN3 | X3 | VPP,
         initvalue=0,  # Disabled
         icon="mdi:transmission-tower",
     ),
@@ -5557,6 +6034,18 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
+        name="Modbus Power Control",
+        key="modbus_power_control",
+        register=0xA6,
+        scale={
+            0: "Disabled",
+            1: "Enabled Power Control",
+            2: "Enabled Split Phase",
+        },
+        icon="mdi:dip-switch",
+        allowedtypes=AC | HYBRID | GEN3,
+    ),
+    SolaXModbusSensorEntityDescription(
         key="battery_heating_start_time_2",
         register=0xA6,
         scale=value_function_time_mmhh,
@@ -5954,16 +6443,26 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="export_duration",
         register=0x10B,
+        device_group="vpp_direct",
         scale={
             4: "Default",
+            300: "5 Minutes",
+            600: "10 Minutes",
             900: "15 Minutes",
             1800: "30 Minutes",
             2700: "45 Minutes",
             3600: "60 Minutes",
             5400: "90 Minutes",
             7200: "120 Minutes",
+            10800: "3 Hours",
+            14400: "4 Hours",
+            21600: "6 Hours",
+            28800: "8 Hours",
+            43200: "12 Hours",
+            57600: "16 Hours",
+            65535: "Until Stopped",
         },
-        allowedtypes=AC | HYBRID | GEN3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
@@ -8962,11 +9461,12 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     ),
     SolaXModbusSensorEntityDescription(
         key="grid_export_limit",
+        device_group="vpp_direct",
         register=0x9C,
         scan_group=SCAN_GROUP_DEFAULT,
         register_type=REG_INPUT,
         register_data_type=REGISTER_S32,
-        allowedtypes=AC | HYBRID | GEN3,
+        allowedtypes=AC | HYBRID | GEN3 | VPP,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
@@ -10965,7 +11465,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         value_function=value_function_remotecontrol_autorepeat_remaining,
         depends_on=["_repeatUntil"],
         recompute_each_poll=True,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | VPP,
         icon="mdi:home-clock",
     ),
     SolaXModbusSensorEntityDescription(
@@ -10974,11 +11474,11 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         device_group="vpp",
-        value_function=value_function_remotecontrol_current_power,
+        value_function=value_function_fetch_local_data,
         depends_on=[],
         allow_none=True,
         recompute_each_poll=True,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | VPP,
         icon="mdi:solar-power-variant",
         suggested_display_precision=0,
     ),
@@ -10988,7 +11488,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         device_group="vpp",
-        value_function=value_function_remotecontrol_current_power,
+        value_function=value_function_fetch_local_data,
         depends_on=[],
         allow_none=True,
         recompute_each_poll=True,
@@ -11002,7 +11502,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         native_unit_of_measurement=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         device_group="vpp",
-        value_function=value_function_remotecontrol_current_power,
+        value_function=value_function_fetch_local_data,
         depends_on=[],
         allow_none=True,
         recompute_each_poll=True,
@@ -12963,6 +13463,18 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     #
     #####
     SolaXModbusSensorEntityDescription(
+        name="Configured Max System Power",
+        key="hub_total_system_capacity",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        value_function=value_function_fetch_local_data,
+        allowedtypes=AC | HYBRID,
+        depends_on=[],
+        allow_none=True,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:solar-power-variant",
+    ),
+    SolaXModbusSensorEntityDescription(
         name="Grid Feed-in Power",
         key="measured_power",
         native_unit_of_measurement=UnitOfPower.WATT,
@@ -13835,6 +14347,10 @@ class solax_plugin(plugin_base):
                         read_scale=new_read_scale,
                     )
 
+        # Track the configured hub total power rating in Watts
+        system_limit_w: int = hub.powerlimit
+        hub.data["hub_total_system_capacity"] = system_limit_w
+
         # For parallel mode Master inverters, use inverter_power_kw for active-power limits.
         # This allows proper ±limits for multi-inverter systems (e.g., 3× 15kW = ±45kW)
         parallel_setting = hub.data.get("parallel_setting", "Free")
@@ -13842,8 +14358,6 @@ class solax_plugin(plugin_base):
             # Use inverter_power_kw (total system capacity) for active-power limits.
             # The direct mode 2/3 charge/discharge power gets the same limits, so its
             # per-inverter rated limit (MAX_EXPORT) does not cap a parallel system.
-            system_limit_w = hub.inverterPowerKw * 1000  # Convert kW to W
-            hub.data["remotecontrol_pm_inverter_limit"] = system_limit_w
             for key in ("remotecontrol_active_power", "remotecontrol_charge_discharge_power_direct"):
                 number_entity = hub.numberEntities.get(key)
                 if number_entity:
@@ -13854,7 +14368,7 @@ class solax_plugin(plugin_base):
                         native_min_value=-system_limit_w,
                         native_max_value=system_limit_w,
                     )
-                    _LOGGER.debug("Parallel Master: Set %s limits to ±%sW (inverter_power_kw=%skW)", key, system_limit_w, hub.inverterPowerKw)
+                    _LOGGER.debug("Parallel Master: Set %s limits to ±%sW based on hub configured system power limit.", key, system_limit_w)
 
         # For single inverters or if config_max_export is enabled, use config_max_export.
         # Parallel Master active-power limits are handled above using total system power,
