@@ -11739,7 +11739,7 @@ SERIAL_PREFIX_TYPES = {
     "CZM": HYBRID | GEN4 | X3,  # MOD 10000 TL3-XH (BP) Hybrid, 2 MPPT
     # SPH, SPE and SPA storage
     "YRP": HYBRID | GEN3 | X1,  # SPH 5000 TL-HUB Hybrid, 2 MPPT
-    "NFR": HYBRID | SPF | X1,  # SPE 8000 ES, 2 MPPT
+    "NFR": HYBRID | SPF | X1 | NO_VPP,  # SPE 8000 ES, 2 MPPT
     "WPD": AC | GEN3 | X1,  # SPA 3000TL BL AC, no PV MPPT
     # SPF
     # These cannot support VPP, and reading the version register triggers problematic side-effects (#2606)

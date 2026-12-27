@@ -15,6 +15,7 @@ from custom_components.solax_modbus.plugin_growatt import (
     PV,
     SENSOR_TYPES,
     SERIAL_PREFIX_TYPES,
+    SPF,
     VPP,
     X1,
     X3,
@@ -209,3 +210,9 @@ async def test_vpp_flag_controlled_by_config(address: int, prefix: str, read_vpp
     has_no_vpp = invertertype & NO_VPP != 0
     has_vpp = invertertype & VPP != 0
     assert has_no_vpp or (has_vpp == read_vpp)
+
+
+@pytest.mark.parametrize("inverter_type", list(SERIAL_PREFIX_TYPES.values()) + list(FIRMWARE_PREFIX_TYPES.values()))
+async def test_vpp_not_supported_by_spf(inverter_type: int) -> None:
+    if inverter_type & SPF:
+        assert inverter_type & NO_VPP
