@@ -11894,7 +11894,7 @@ class growatt_plugin(plugin_base):
                 invertertype = invertertype | EPS
             if read_dcb:
                 invertertype = invertertype | DCB
-            if read_vpp and (invertertype & NO_VPP):
+            if read_vpp and not (invertertype & NO_VPP):
                 invertertype = invertertype | VPP
                 await async_read_vpp_protocol_version(hub)
 
