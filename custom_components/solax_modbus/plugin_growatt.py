@@ -9900,7 +9900,7 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         value_function=value_function_battery_power_vpp,
-        optional_depends_on=[
+        depends_on=[
             "battery_power_bms1_charge",
             "battery_power_bms2_charge",
         ],

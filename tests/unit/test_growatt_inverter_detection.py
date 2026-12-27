@@ -34,7 +34,7 @@ class GrowattHub:
         return GrowattResponse(self.responses.get(address))
 
 
-CONFIG: dict[str, Any] = {"read_eps": False, "read_dcb": False}
+CONFIG: dict[str, Any] = {"read_eps": False, "read_dcb": False, "read_vpp": False}
 
 
 @pytest.mark.asyncio

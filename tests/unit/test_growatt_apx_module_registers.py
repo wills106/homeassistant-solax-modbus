@@ -2,7 +2,7 @@ from unittest.mock import AsyncMock, call, patch
 
 import pytest
 
-from custom_components.solax_modbus.const import CONF_READ_DCB, CONF_READ_EPS, REG_HOLDING, REG_INPUT, REGISTER_U16, REGISTER_U32
+from custom_components.solax_modbus.const import CONF_READ_DCB, CONF_READ_EPS, CONF_READ_VPP, REG_HOLDING, REG_INPUT, REGISTER_U16, REGISTER_U32
 from custom_components.solax_modbus.plugin_growatt import (
     APX_BMS_INPUT,
     FIRMWARE_PREFIX_TYPES,
@@ -114,7 +114,7 @@ async def test_al1_firmware_fallback_selects_module1_input_layout(mock_hub: Mock
     read = AsyncMock(wraps=mock_hub.async_read_holding_registers)
     with patch.object(mock_hub, "async_read_holding_registers", read):
         inverter_type = await plugin_instance.create_hub_instance().async_determineInverterType(
-            mock_hub, {CONF_READ_EPS: False, CONF_READ_DCB: False}
+            mock_hub, {CONF_READ_EPS: False, CONF_READ_DCB: False, CONF_READ_VPP: False}
         )
 
     assert inverter_type == HYBRID | GEN4 | X1 | APX_BMS_INPUT

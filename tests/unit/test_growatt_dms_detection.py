@@ -48,7 +48,7 @@ async def test_dms_serial_detects_mod_8000_tl3_hu(mock_hub: Any) -> None:
 
     inverter_type = await growatt_plugin.async_determineInverterType(
         mock_hub,
-        {"read_eps": False, "read_dcb": False},
+        {"read_eps": False, "read_dcb": False, "read_vpp": False},
     )
 
     assert inverter_type == HYBRID | GEN4 | X3 | MPPT3
