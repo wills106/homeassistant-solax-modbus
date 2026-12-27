@@ -10531,8 +10531,22 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         allowedtypes=VPP,
         modbus_min=205,
     ),
-    # 31106: Grid voltage / Line A-B voltage (UINT16, 0.1 V)
-    # In output mode L/N this is the grid voltage, otherwise the line-to-line voltage A-B.
+    GrowattModbusSensorEntityDescription(
+        name="Grid Voltage",
+        key="grid_voltage_vpp",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=31106,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_U16,
+        scan_group=SCAN_GROUP_FAST,
+        scale=0.1,
+        rounding=1,
+        device_group="vpp",
+        allowedtypes=X1 | VPP,
+        modbus_min=203,
+    ),
     GrowattModbusSensorEntityDescription(
         name="Grid Voltage AB",
         key="grid_voltage_ab",
@@ -10546,10 +10560,9 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         device_group="vpp",
-        allowedtypes=VPP,
-        modbus_min=205,
+        allowedtypes=X3 | VPP,
+        modbus_min=203,
     ),
-    # 31107: BC line voltage (UINT16, 0.1 V)
     GrowattModbusSensorEntityDescription(
         name="Grid Voltage BC",
         key="grid_voltage_bc",
@@ -10563,10 +10576,9 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         device_group="vpp",
-        allowedtypes=VPP,
-        modbus_min=205,
+        allowedtypes=X3 | VPP,
+        modbus_min=203,
     ),
-    # 31108: CA line voltage (UINT16, 0.1 V)
     GrowattModbusSensorEntityDescription(
         name="Grid Voltage CA",
         key="grid_voltage_ca",
@@ -10580,10 +10592,25 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         device_group="vpp",
-        allowedtypes=VPP,
-        modbus_min=205,
+        allowedtypes=X3 | VPP,
+        modbus_min=203,
     ),
-    # 31109: Grid current / phase A current (INT16, 0.1 A)
+    GrowattModbusSensorEntityDescription(
+        name="Grid Current",
+        key="grid_current_vpp",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        register=31109,
+        register_type=REG_INPUT,
+        register_data_type=REGISTER_S16,
+        scan_group=SCAN_GROUP_FAST,
+        scale=0.1,
+        rounding=1,
+        device_group="vpp",
+        allowedtypes=X1 | VPP,
+        modbus_min=203,
+    ),
     GrowattModbusSensorEntityDescription(
         name="Grid Current A",
         key="grid_current_a",
@@ -10597,10 +10624,9 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         device_group="vpp",
-        allowedtypes=VPP,
-        modbus_min=205,
+        allowedtypes=X3 | VPP,
+        modbus_min=203,
     ),
-    # 31110: Grid phase B current (INT16, 0.1 A)
     GrowattModbusSensorEntityDescription(
         name="Grid Current B",
         key="grid_current_b",
@@ -10614,10 +10640,9 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         device_group="vpp",
-        allowedtypes=VPP,
-        modbus_min=205,
+        allowedtypes=X3 | VPP,
+        modbus_min=203,
     ),
-    # 31111: Grid phase C current (INT16, 0.1 A)
     GrowattModbusSensorEntityDescription(
         name="Grid Current C",
         key="grid_current_c",
@@ -10631,8 +10656,8 @@ SENSOR_TYPES: list[GrowattModbusSensorEntityDescription] = [
         scale=0.1,
         rounding=1,
         device_group="vpp",
-        allowedtypes=VPP,
-        modbus_min=205,
+        allowedtypes=X3 | VPP,
+        modbus_min=203,
     ),
     GrowattModbusSensorEntityDescription(
         name="Grid Meter Power",
