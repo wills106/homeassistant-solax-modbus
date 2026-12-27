@@ -3,7 +3,22 @@ from typing import Any
 
 import pytest
 
-from custom_components.solax_modbus.plugin_growatt import AC, GEN2, GEN3, GEN4, HYBRID, MPPT8, PV, SENSOR_TYPES, X1, X3
+from custom_components.solax_modbus.plugin_growatt import (
+    AC,
+    FIRMWARE_PREFIX_TYPES,
+    GEN2,
+    GEN3,
+    GEN4,
+    HYBRID,
+    MPPT8,
+    NO_VPP,
+    PV,
+    SENSOR_TYPES,
+    SERIAL_PREFIX_TYPES,
+    VPP,
+    X1,
+    X3,
+)
 from custom_components.solax_modbus.plugin_growatt import plugin_instance as growatt_plugin
 
 
@@ -157,3 +172,40 @@ async def test_existing_firmware_fallback_is_preserved_without_probe_warnings(
     assert not [
         record for record in caplog.records if record.name == "custom_components.solax_modbus.plugin_growatt" and record.levelno >= logging.WARNING
     ]
+
+
+@pytest.mark.parametrize("address, prefix", [(3001, key) for key in SERIAL_PREFIX_TYPES] + [(9, key) for key in FIRMWARE_PREFIX_TYPES])
+@pytest.mark.asyncio
+async def test_vpp_and_no_vpp_are_mutially_exclusive(address: int, prefix: str) -> None:
+    hub = GrowattHub(
+        {
+            address: prefix,
+        }
+    )
+
+    config = dict(CONFIG)
+    config["read_vpp"] = True
+    invertertype = await growatt_plugin.async_determineInverterType(hub, config)
+
+    has_no_vpp = invertertype & NO_VPP != 0
+    has_vpp = invertertype & VPP != 0
+    assert has_vpp != has_no_vpp
+
+
+@pytest.mark.parametrize("address, prefix", [(3001, key) for key in SERIAL_PREFIX_TYPES] + [(9, key) for key in FIRMWARE_PREFIX_TYPES])
+@pytest.mark.parametrize("read_vpp", [True, False])
+@pytest.mark.asyncio
+async def test_vpp_flag_controlled_by_config(address: int, prefix: str, read_vpp: bool) -> None:
+    hub = GrowattHub(
+        {
+            address: prefix,
+        }
+    )
+
+    config = dict(CONFIG)
+    config["read_vpp"] = read_vpp
+    invertertype = await growatt_plugin.async_determineInverterType(hub, config)
+
+    has_no_vpp = invertertype & NO_VPP != 0
+    has_vpp = invertertype & VPP != 0
+    assert has_no_vpp or (has_vpp == read_vpp)
