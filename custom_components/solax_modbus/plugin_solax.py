@@ -1934,29 +1934,41 @@ def battery_capacity_dependencies(data: dict[str, Any], active: set[str]) -> tup
 
 
 def _bms_charge_dependencies(
-    data: dict[str, Any], active: set[str], voltage: str, current: str, peer_voltage: str | None = None
+    data: dict[str, Any], active: set[str], charge: bool, voltage: str, current: str, peer_voltage: str | None = None
 ) -> tuple[set[str], set[str]]:
     """Keep the current fallback's peer voltage in the accepted-input lease."""
     required = {voltage}
     if data.get(current) is not None:
         required.add(current)
     else:
-        required.add("battery_charge_max_current")
+        required.add("battery_charge_max_current" if charge else "battery_discharge_max_current")
         if peer_voltage is not None and peer_voltage in active:
             required.add(peer_voltage)
     return required, set()
 
 
 def bms_charge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
-    return _bms_charge_dependencies(data, active, "battery_voltage_charge", "bms_charge_max_current")
+    return _bms_charge_dependencies(data, active, True, "battery_voltage_charge", "bms_charge_max_current")
+
+
+def bms_discharge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
+    return _bms_charge_dependencies(data, active, False, "battery_voltage_charge", "bms_discharge_max_current")
 
 
 def bms_1_charge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
-    return _bms_charge_dependencies(data, active, "battery_1_voltage_charge", "bms_charge_max_current", "battery_2_voltage_charge")
+    return _bms_charge_dependencies(data, active, True, "battery_1_voltage_charge", "bms_charge_max_current", "battery_2_voltage_charge")
+
+
+def bms_1_discharge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
+    return _bms_charge_dependencies(data, active, False, "battery_1_voltage_charge", "bms_discharge_max_current", "battery_2_voltage_charge")
 
 
 def bms_2_charge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
-    return _bms_charge_dependencies(data, active, "battery_2_voltage_charge", "bms_2_charge_max_current", "battery_1_voltage_charge")
+    return _bms_charge_dependencies(data, active, True, "battery_2_voltage_charge", "bms_2_charge_max_current", "battery_1_voltage_charge")
+
+
+def bms_2_discharge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
+    return _bms_charge_dependencies(data, active, False, "battery_2_voltage_charge", "bms_2_discharge_max_current", "battery_1_voltage_charge")
 
 
 def value_function_battery_capacity_gen5(initval: int, descr: Any, datadict: dict[str, Any]) -> int | None:
@@ -2104,51 +2116,88 @@ def value_function_battery_voltage_cell_difference(initval: int, descr: Any, dat
     return float(datadict.get("cell_voltage_high", 0)) - float(datadict.get("cell_voltage_low", 0))
 
 
-def value_function_bms_max_charge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
-    """Calculate maximum charge power for Battery 1 sensors."""
-    batt_v1 = datadict.get("battery_voltage_charge", None) or 0
-    batt_a1 = datadict.get("bms_charge_max_current", None)
-    if batt_a1 is None:
+def _value_function_bms_max_power(
+    datadict: dict[str, Any], voltage: str, bms_current: str, limit_current: str, alt_voltage: str | None = None
+) -> int:
+    batt_v = datadict.get(voltage) or 0
+    batt_a = datadict.get(bms_current)
+    if batt_a is None:
         # If BMS sensor is unavailable, fail back to total charge current
-        batt_a1 = datadict.get("battery_charge_max_current", 20)
-    # Calculate battery 1 max charge power
-    return int(batt_v1 * batt_a1)
+        batt_at = datadict.get(limit_current, 20)
+        # Check for dual-battery case
+        if alt_voltage is not None:
+            # Note if we have two batteries (other battery has voltage) then total
+            # is split equally across both batteries.
+            batt_v_alt = datadict.get(alt_voltage)
+            if batt_v_alt is None or batt_v_alt <= 0:
+                batt_a = batt_at
+            else:
+                batt_a = batt_at / 2
+        else:
+            batt_a = batt_at
+    # Calculate battery max charge power
+    return int(batt_v * batt_a)
+
+
+def value_function_bms_max_charge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Calculate maximum charge power for single battery systems."""
+    return _value_function_bms_max_power(datadict, "battery_voltage_charge", "bms_charge_max_current", "battery_charge_max_current")
+
+
+def value_function_bms_max_discharge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Calculate maximum discharge power for single battery systems."""
+    return _value_function_bms_max_power(datadict, "battery_voltage_charge", "bms_discharge_max_current", "battery_discharge_max_current")
 
 
 def value_function_bms_1_max_charge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
     """Calculate maximum charge power for Battery 1 sensors."""
-    batt_v1 = datadict.get("battery_1_voltage_charge", None) or 0
-    batt_a1 = datadict.get("bms_charge_max_current", None)
-    if batt_a1 is None:
-        # If BMS sensor is unavailable, fail back to total charge current
-        batt_at = datadict.get("battery_charge_max_current", 20)
-        # Note if we have two batteries (battery 2 has voltage) then total
-        # is split equally across both batteries.
-        batt_v2 = datadict.get("battery_2_voltage_charge", None)
-        if batt_v2 is None or batt_v2 <= 0:
-            batt_a1 = batt_at
-        else:
-            batt_a1 = batt_at / 2
-    # Calculate battery 1 max charge power
-    return int(batt_v1 * batt_a1)
+    return _value_function_bms_max_power(
+        datadict, "battery_1_voltage_charge", "bms_charge_max_current", "battery_charge_max_current", "battery_2_voltage_charge"
+    )
+
+
+def value_function_bms_1_max_discharge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Calculate maximum discharge power for Battery 1 sensors."""
+    return _value_function_bms_max_power(
+        datadict, "battery_1_voltage_charge", "bms_discharge_max_current", "battery_discharge_max_current", "battery_2_voltage_charge"
+    )
 
 
 def value_function_bms_2_max_charge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
-    """Calculate maximum charge power for Battery 1 sensors."""
-    batt_v2 = datadict.get("battery_2_voltage_charge", None) or 0
-    batt_a2 = datadict.get("bms_2_charge_max_current", None)
-    if batt_a2 is None:
-        # If BMS sensor is unavailable, fail back to total charge current
-        batt_at = datadict.get("battery_charge_max_current", 20)
-        # Note if we have two batteries (battery 1 has voltage) then total
-        # is split equally across both batteries.
-        batt_v1 = datadict.get("battery_1_voltage_charge", None)
-        if batt_v1 is None or batt_v1 <= 0:
-            batt_a2 = batt_at
-        else:
-            batt_a2 = batt_at / 2
-    # Calculate battery 2 max charge power
-    return int(batt_v2 * batt_a2)
+    return _value_function_bms_max_power(
+        datadict, "battery_2_voltage_charge", "bms_2_charge_max_current", "battery_charge_max_current", "battery_1_voltage_charge"
+    )
+
+
+def value_function_bms_2_max_discharge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Calculate maximum discharge power for Battery 2 sensors."""
+    return _value_function_bms_max_power(
+        datadict, "battery_2_voltage_charge", "bms_2_discharge_max_current", "battery_discharge_max_current", "battery_1_voltage_charge"
+    )
+
+
+def value_function_battery_max_charge_power(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Pick the correct sensor for maximum total charge power"""
+    # Default to the max power sensor if available (filtering idle mode overflows)
+    max_power = datadict.get("battery_max_charge_power_raw") or 0
+    if 0 < max_power < 0xFFF0:
+        return max_power
+    # Otherwise the sum of individual battery stack powers
+    bms_1_power = datadict.get("bms_max_charge") or 0
+    bms_2_power = datadict.get("bms_2_max_charge") or 0
+    return bms_1_power + bms_2_power
+
+
+def value_function_battery_max_discharge_power(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Pick the correct sensor for maximum total discharge power"""
+    # Default to the max power sensor if available (filtering idle mode overflows)
+    max_power = datadict.get("battery_max_discharge_power_raw") or 0
+    if 0 < max_power < 0xFFF0:
+        return max_power
+    # Otherwise the sum of individual battery stack powers
+    bms_1_power = datadict.get("bms_max_discharge") or 0
+    bms_2_power = datadict.get("bms_2_max_discharge") or 0
+    return bms_1_power + bms_2_power
 
 
 # ================================= Button Declarations ============================================================
@@ -8998,75 +9047,22 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Battery Max Charge Power",
-        key="battery_max_charge_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
+        key="battery_max_charge_power_raw",
         register=0xA2,
         register_type=REG_INPUT,
         register_data_type=REGISTER_U32,
         scan_group=SCAN_GROUP_DEFAULT,
         allowedtypes=HYBRID | GEN4 | GEN5 | GEN6,
-        icon="mdi:battery-charging-high",
+        internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Battery Max Discharge Power",
-        key="battery_max_discharge_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
+        key="battery_max_discharge_power_raw",
         register=0xA4,
         register_type=REG_INPUT,
         register_data_type=REGISTER_U32,
         scan_group=SCAN_GROUP_DEFAULT,
         allowedtypes=HYBRID | GEN4 | GEN5 | GEN6,
-        icon="mdi:battery-charging-low",
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="Battery Max Charge Rate",
-        key="bms_max_charge",
-        value_function=value_function_bms_max_charge,
-        depends_on=["battery_voltage_charge"],
-        depends_on_any=[
-            ("bms_charge_max_current", "battery_charge_max_current"),
-        ],
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        scan_group=SCAN_GROUP_DEFAULT,
-        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4,
-        icon="mdi:battery-charging-high",
-        dependency_selector=bms_charge_dependencies,
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="Battery 1 Max Charge Rate",
-        key="bms_max_charge",
-        value_function=value_function_bms_1_max_charge,
-        depends_on=["battery_1_voltage_charge", "battery_2_voltage_charge"],
-        depends_on_any=[("bms_charge_max_current", "battery_charge_max_current")],
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        scan_group=SCAN_GROUP_DEFAULT,
-        allowedtypes=AC | HYBRID | GEN5 | GEN6,
-        icon="mdi:battery-charging-high",
-        dependency_selector=bms_1_charge_dependencies,
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="Battery 2 Max Charge Rate",
-        key="bms_2_max_charge",
-        value_function=value_function_bms_2_max_charge,
-        depends_on=["battery_2_voltage_charge", "battery_1_voltage_charge"],
-        depends_on_any=[("bms_2_charge_max_current", "battery_charge_max_current")],
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        scan_group=SCAN_GROUP_DEFAULT,
-        rounding=3,
-        allowedtypes=AC | HYBRID | GEN5 | GEN6,
-        icon="mdi:battery-charging-high",
-        dependency_selector=bms_2_charge_dependencies,
+        internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         name="Meter 2 Measured Power",
@@ -10742,6 +10738,122 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     # Computed
     #
     #####
+    SolaXModbusSensorEntityDescription(
+        name="Battery Max Charge Power",
+        key="battery_max_charge_power",
+        value_function=value_function_battery_max_charge_power,
+        depends_on=["battery_max_charge_power_raw"],
+        optional_depends_on=["bms_max_charge", "bms_2_max_charge"],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4 | GEN5 | GEN6,
+        icon="mdi:battery-charging-high",
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="Battery Max Discharge Power",
+        key="battery_max_discharge_power",
+        value_function=value_function_battery_max_discharge_power,
+        depends_on=["battery_max_discharge_power_raw"],
+        optional_depends_on=["bms_max_charge", "bms_2_max_charge"],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4 | GEN5 | GEN6,
+        icon="mdi:battery-charging-low",
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS Max Charge Power",
+        key="bms_max_charge",
+        value_function=value_function_bms_max_charge,
+        depends_on=["battery_voltage_charge"],
+        depends_on_any=[
+            ("bms_charge_max_current", "battery_charge_max_current"),
+        ],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_charge_dependencies,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS Max Discharge Power",
+        key="bms_max_discharge",
+        value_function=value_function_bms_max_discharge,
+        depends_on=["battery_voltage_charge"],
+        depends_on_any=[
+            ("bms_discharge_max_current", "battery_discharge_max_current"),
+        ],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_discharge_dependencies,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS 1 Max Charge Power",
+        key="bms_max_charge",
+        value_function=value_function_bms_1_max_charge,
+        depends_on=["battery_1_voltage_charge", "battery_2_voltage_charge"],
+        depends_on_any=[("bms_charge_max_current", "battery_charge_max_current")],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN5 | GEN6,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_1_charge_dependencies,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS 1 Max Discharge Power",
+        key="bms_max_discharge",
+        value_function=value_function_bms_1_max_discharge,
+        depends_on=["battery_1_voltage_charge", "battery_2_voltage_charge"],
+        depends_on_any=[("bms_discharge_max_current", "battery_discharge_max_current")],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN5 | GEN6,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_1_discharge_dependencies,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS 2 Max Charge Power",
+        key="bms_2_max_charge",
+        value_function=value_function_bms_2_max_charge,
+        depends_on=["battery_2_voltage_charge", "battery_1_voltage_charge"],
+        depends_on_any=[("bms_2_charge_max_current", "battery_charge_max_current")],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        rounding=3,
+        allowedtypes=AC | HYBRID | GEN5 | GEN6,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_2_charge_dependencies,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS 2 Max Discharge Power",
+        key="bms_2_max_discharge",
+        value_function=value_function_bms_2_max_discharge,
+        depends_on=["battery_2_voltage_charge", "battery_1_voltage_charge"],
+        depends_on_any=[("bms_2_discharge_max_current", "battery_discharge_max_current")],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        rounding=3,
+        allowedtypes=AC | HYBRID | GEN5 | GEN6,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_2_discharge_dependencies,
+    ),
     SolaXModbusSensorEntityDescription(
         name="Grid Feed-in Power",
         key="measured_power",
