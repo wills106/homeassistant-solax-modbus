@@ -2744,7 +2744,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Battery Charge Limit (Mode 8)",
+        name="Battery Max Charge Power Limit (Mode 8)",
         key="remotecontrol_battery_charge_limit_8_9",
         unique_id_key="export_first_battery_charge_limit_8_9",
         device_group="vpp",
@@ -2760,7 +2760,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Battery Discharge Limit (Mode 8)",
+        name="Battery Max Discharge Power Limit (Mode 8)",
         key="remotecontrol_battery_discharge_limit_8_9",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
