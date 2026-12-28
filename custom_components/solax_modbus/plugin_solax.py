@@ -1828,6 +1828,22 @@ def value_function_pm_total_pv_power(initval: int, descr: Any, datadict: dict[st
     return int(pv_power_1 + pv_power_2)
 
 
+def value_function_pm_battery_capacity(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Calculate battery capacity % in parallel mode (minimum across all inverters)."""
+    # Master SoC sets initial value. This sets the default should none of the slaves be contactable or not in parallel mode
+    battery_capacity: int = datadict.get("battery_capacity") or 0
+    parallel_setting = datadict.get("parallel_setting", "Free")
+    if parallel_setting == "Free":
+        return battery_capacity
+    # If we are in parallel mode, then find the minimum SoC across slave devices
+    count: int = datadict.get("pm_inverter_count") or 0
+    for idx, slave_key in enumerate(("battery_capacity", "pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge")):
+        slave_capacity = datadict.get(slave_key)
+        if idx < count - 1 and slave_capacity is not None:
+            battery_capacity = min(battery_capacity, slave_capacity)
+    return battery_capacity
+
+
 def value_function_pm_total_house_load(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
     """
     Calculate total house load in parallel mode with delta correction.
@@ -10018,6 +10034,17 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         icon="mdi:home-lightning-bolt",
     ),
     SolaXModbusSensorEntityDescription(
+        name="Battery Capacity",
+        key="pm_battery_capacity",
+        native_unit_of_measurement=PERCENTAGE,
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_function=value_function_pm_battery_capacity,
+        device_group="pm",
+        depends_on=["battery_capacity", "pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge", "pm_inverter_count", "parallel_setting"],
+        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
+    ),
+    SolaXModbusSensorEntityDescription(
         name="Total PV Power",
         key="pm_total_pv_power",
         native_unit_of_measurement=UnitOfPower.WATT,
@@ -14019,6 +14046,7 @@ ENERGY_DASHBOARD_MAPPING = EnergyDashboardMapping(
         # Battery SoC %
         EnergyDashboardSensorMapping(
             source_key="battery_capacity",
+            source_key_pm="pm_battery_capacity",
             target_key="battery_soc",
             name="Battery SoC",
             allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4 | GEN5 | GEN6,
