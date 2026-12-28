@@ -586,7 +586,6 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
 
     # Get power measurements
     measured_power = datadict.get("measured_power", 0)  # Grid power (positive = import, negative = export)
-    battery_capacity = datadict.get("battery_capacity", 0) or 0
     battery_min_soc = datadict.get("selfuse_discharge_min_soc", 10)
 
     # Parallel mode support: Use PM power if in parallel mode and we're the Master
@@ -595,6 +594,7 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
     if parallel_setting == "Master":
         # Use PM (Parallel Mode) total calculated sensors
         _LOGGER.debug("[Mode1 Remote Control] Parallel mode detected (Master). Using PM sensors")
+        battery_capacity = datadict.get("pm_battery_capacity", 0) or 0
         pv_power = datadict.get("pm_total_pv_power", 0)
         inverter_power = datadict.get("pm_total_inverter_power", 0)
         battery_power_charge = datadict.get("pm_battery_power_charge", 0)
@@ -606,6 +606,7 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
     else:
         # Single inverter mode - use individual values
         _LOGGER.debug("[Mode1 Remote Control] Single inverter mode: Using individual sensors")
+        battery_capacity = datadict.get("battery_capacity", 0) or 0
         pv_power = datadict.get("pv_power_total", 0)
         inverter_power = datadict.get("inverter_power", 0)
         battery_power_charge = datadict.get("battery_power_charge", 0)
@@ -981,7 +982,6 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
     max_charge_soc = datadict.get("battery_charge_upper_soc", 100)
     import_limit = datadict.get("remotecontrol_import_limit", 20000)
     measured_power = datadict.get("measured_power") or 0
-    battery_capacity = datadict.get("battery_capacity") or 0
     rc_timeout = datadict.get("remotecontrol_timeout", 2)
     timeout_motion = datadict.get("remotecontrol_timeout_next_motion", "VPP Off")
     filter_steps = datadict.get("remotecontrol_smoothing_factor") or DEFAULT_FILTER_SMOOTING_FACTOR
@@ -992,6 +992,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
     if parallel_setting == "Master":
         # Use PM (Parallel Mode) total calculated sensors
         _LOGGER.debug("[Mode8 Remote Control] Parallel mode detected (Master). Using PM sensors")
+        battery_capacity = datadict.get("pm_battery_capacity", 0) or 0
         pv = datadict.get("pm_total_pv_power", 0)
         inverter_power = datadict.get("pm_total_inverter_power", 0)
         battery_charge = datadict.get("pm_battery_power_charge", 0)
@@ -1005,6 +1006,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
     else:
         # Single inverter mode - use individual values
         _LOGGER.debug("[Mode8 Remote Control] Single inverter mode: Using individual sensors")
+        battery_capacity = datadict.get("battery_capacity") or 0
         pv = datadict.get("pv_power_total", 0)
         inverter_power = datadict.get("inverter_power", 0)
         battery_charge = int(datadict.get("battery_power_charge", 0) or 0)
@@ -2230,7 +2232,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         icon="mdi:battery-clock",
         value_function=autorepeat_function_remotecontrol_recompute,
         autorepeat="remotecontrol_autorepeat_duration",
-        depends_on=["battery_capacity", "measured_power"],
+        depends_on=["measured_power"],
         autorepeat_control="remotecontrol_power_control",
         autorepeat_dependencies=(
             "parallel_setting",
@@ -2247,8 +2249,8 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
             "generator_power",
         ),
         autorepeat_parallel_dependencies={
-            "Free": ("pv_power_total", "inverter_power", "battery_power_charge", "house_load"),
-            "Master": ("pm_total_pv_power", "pm_total_inverter_power", "pm_battery_power_charge", "pm_total_house_load"),
+            "Free": ("battery_capacity", "pv_power_total", "inverter_power", "battery_power_charge", "house_load"),
+            "Master": ("pm_battery_capacity", "pm_total_pv_power", "pm_total_inverter_power", "pm_battery_power_charge", "pm_total_house_load"),
         },
         autorepeat_cadence=("measured_power", "pv_power_total", "inverter_power", "pm_total_inverter_power"),
     ),
@@ -2262,7 +2264,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         icon="mdi:battery-clock",
         value_function=autorepeat_function_powercontrolmode8_recompute,
         autorepeat="remotecontrol_autorepeat_duration",
-        depends_on=["battery_capacity", "measured_power"],
+        depends_on=["measured_power"],
         autorepeat_control="remotecontrol_power_control_mode",
         autorepeat_dependencies=(
             "parallel_setting",
@@ -2273,6 +2275,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         autorepeat_optional_dependencies=("generator_power",),
         autorepeat_parallel_dependencies={
             "Free": (
+                "battery_capacity",
                 "battery_max_charge_power",
                 "battery_max_discharge_power",
                 "inverter_power",
@@ -2283,6 +2286,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
                 "inverter_power_type",
             ),
             "Master": (
+                "pm_battery_capacity",
                 "pm_charge_power_limit",
                 "pm_discharge_power_limit",
                 "pm_total_pv_power",
