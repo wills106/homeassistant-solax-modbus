@@ -977,7 +977,8 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
     setpvlimit = datadict.get("remotecontrol_pv_power_limit", 10000)
     pushmode_power = datadict.get("remotecontrol_push_mode_power_8_9", 0)
     target_soc = datadict.get("remotecontrol_target_soc_8_9", 95)
-    min_discharge_soc = max(datadict.get("remotecontrol_minimum_soc_8_9", 10), datadict.get("selfuse_discharge_min_soc", 10))
+    min_discharge_soc = datadict.get("selfuse_discharge_min_soc", 10)
+    max_charge_soc = datadict.get("battery_charge_upper_soc", 100)
     import_limit = datadict.get("remotecontrol_import_limit", 20000)
     measured_power = datadict.get("measured_power") or 0
     battery_capacity = datadict.get("battery_capacity") or 0
@@ -1035,7 +1036,16 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
     )
 
     if power_control == "Mode 8 - PV and BAT control - Duration":
-        pvlimit = setpvlimit  # import capping is done later
+        # Attempts to control the battery rate and PV limit directly
+        pvlimit = setpvlimit
+        # Limit the requested battery based on reported power capabilities.
+        if pushmode_power < 0:
+            # Charging. Request rate upto BMS limit charging towards maximum SoC
+            desired_charge, *_ = autorepeat_bms_charge(datadict, battery_capacity, max_charge_soc, -pushmode_power)
+            pushmode_power = -desired_charge
+        else:
+            # Discharging. Request rate upto BMS limit discharging towards minimum SoC
+            pushmode_power, *_ = autorepeat_bms_charge(datadict, battery_capacity, min_discharge_soc, pushmode_power, False)
     elif power_control == "Negative Injection Price":
         # --- Negative Injection Price (Mode 8 custom) ---
         # Controller goals:
@@ -1047,7 +1057,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         #    output to prevent further charging and export.
 
         # SOC bounds
-        max_charge_soc = min(target_soc, datadict.get("battery_charge_upper_soc", 100))
+        max_charge_soc = min(target_soc, max_charge_soc)
         charge_soc_hysteresis = datadict.get("negative_injection_battery_hysteresis", 2)
         # bias towards import
         export_target = int(datadict.get("negative_injection_bias_w", -50) or -50)
@@ -1063,7 +1073,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
 
         # Debug inputs
         _LOGGER.debug(
-            "[Mode8 Negative Injection] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW measured_power=%sW imp_lim=%sW soc=%s%% min_soc=%s%% max_soc=%s%% cur_pvlimit=%sW last_push=%sW battery_charge=%sW",
+            "[Mode8 Negative Injection] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW measured_power=%sW imp_lim=%sW soc=%s%% max_soc=%s%% cur_pvlimit=%sW last_push=%sW battery_charge=%sW",
             pv,
             houseload,
             houseload_alt,
@@ -1071,7 +1081,6 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             measured_power,
             import_limit,
             battery_capacity,
-            min_discharge_soc,
             max_charge_soc,
             cur_pvlimit,
             cur_push,
@@ -1147,17 +1156,15 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             # Note this is only reached if pvlimit has been restored to above the house load by
             # the limited pv path and we therefore have insufficient PV to cover the load.
             deficit = export_target - pv - grid_balance
-            if battery_capacity > min_discharge_soc:
-                desired_push = min(deficit, 30000)
-                pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
-            else:
-                desired_push = 0
-                pushmode_power = 0
+            desired_push, max_discharge, bms_cap_w, pct_cap_w = autorepeat_bms_charge(datadict, battery_capacity, min_discharge_soc, deficit, False)
+            pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
             _LOGGER.debug(
-                "[Mode8 Negative Injection] deficit: deficit=%sW export_target=%sW soc=%s%% desired_push=%sW -> chosen_push=%sW",
+                "[Mode8 Negative Injection] deficit: deficit=%sW export_target=%sW within_bms=%sW bms_cap≈%sW pct_cap=%sW -> desired=%sW actual=%sW",
                 deficit,
                 export_target,
-                battery_capacity,
+                max_discharge,
+                bms_cap_w,
+                pct_cap_w,
                 desired_push,
                 pushmode_power,
             )
@@ -1165,7 +1172,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         # Disables PV and charges as fast as possible from the grid
         pvlimit = 0
         # Set maximum charge limit, respecting optional target SoC
-        max_charge_soc = min(target_soc, datadict.get("battery_charge_upper_soc", 100))
+        max_charge_soc = min(target_soc, max_charge_soc)
         # Determine currently requested charge rate to allow filtering
         cur_push = (-battery_charge) if (cur_push := datadict.get("remotecontrol_current_pushmode_power", None)) is None else cur_push
         current_charge = -cur_push
@@ -1209,13 +1216,12 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         cur_push = (-battery_charge) if (cur_push := datadict.get("remotecontrol_current_pushmode_power", None)) is None else cur_push
         # Debug inputs
         _LOGGER.debug(
-            "[Mode8 Feedin Priority] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW soc=%s%% min_soc=%s%% last_push=%sW battery_charge=%sW",
+            "[Mode8 Feedin Priority] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW soc=%s%% last_push=%sW battery_charge=%sW",
             pv,
             houseload,
             houseload_alt,
             generator_power,
             battery_capacity,
-            min_discharge_soc,
             cur_push,
             battery_charge,
         )
@@ -1228,27 +1234,25 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             # In deficit, request only enough from the battery to make up for insufficient PV
             export_deadband_w = int(datadict.get("export_feedback_deadband_w", 50) or 50)
             deficit = export_deadband_w - pv - grid_balance
-            if battery_capacity > min_discharge_soc:
-                desired_push = min(deficit, 30000)
-                pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
-                # Safety: do not discharge above the instantaneous deficit.
-                if pushmode_power > deficit:
-                    _LOGGER.debug(
-                        "[Mode8 Feedin Priority] clamp discharge to deficit: push=%sW -> %sW (pv=%sW hl/gen=%sW)",
-                        pushmode_power,
-                        deficit,
-                        pv,
-                        -grid_balance,
-                    )
-                    pushmode_power = deficit
-            else:
-                desired_push = 0
-                pushmode_power = 0
+            desired_push, max_discharge, bms_cap_w, pct_cap_w = autorepeat_bms_charge(datadict, battery_capacity, min_discharge_soc, deficit, False)
+            pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
+            # Safety: do not discharge above the instantaneous deficit.
+            if pushmode_power > deficit:
+                _LOGGER.debug(
+                    "[Mode8 Feedin Priority] clamp discharge to deficit: push=%sW -> %sW (pv=%sW hl/gen=%sW)",
+                    pushmode_power,
+                    deficit,
+                    pv,
+                    -grid_balance,
+                )
+                pushmode_power = deficit
 
             _LOGGER.debug(
-                "[Mode8 Feedin Priority] deficit: deficit=%sW soc=%s%% desired_push=%sW -> chosen_push=%sW",
+                "[Mode8 Feedin Priority] deficit=%sW within_bms=%sW bms_cap≈%sW pct_cap=%sW -> desired=%sW actual=%sW",
                 deficit,
-                battery_capacity,
+                max_discharge,
+                bms_cap_w,
+                pct_cap_w,
                 desired_push,
                 pushmode_power,
             )
@@ -1259,9 +1263,6 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         # --- Battery No-Discharge (Mode 8 custom)
         # Split PV surplus into (a) battery charging up to charge rate limit (b) grid export if any excess
         # In deficit (house load > PV), prevent battery discharge, making up difference by importing from grid
-
-        # SOC bounds
-        max_charge_soc = datadict.get("battery_charge_upper_soc", 100)
 
         # Local copies
         pushmode_bias = pushmode_power  # Use requested push power as a bias for the battery charge rate (e.g. to allow trickle charge)
@@ -1346,7 +1347,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         #    this limit is allocated to the battery charge rather than being limited.
 
         # SOC bounds
-        max_charge_soc = min(target_soc, datadict.get("battery_charge_upper_soc", 100))
+        max_charge_soc = min(target_soc, max_charge_soc)
         # Keep a small gap below the inverter's own export cap so our loop does not
         # constantly fight the inverter's internal export limiter.
         export_margin_w = int(datadict.get("export_first_export_margin_w", 150) or 0)
@@ -1361,7 +1362,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
 
         # Debug inputs
         _LOGGER.debug(
-            "[Mode8 Export-First] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW, measured_power=%sW exp_lim=%sW export_margin=%sW inverter_limit=%sW soc=%s%% min_soc=%s%% max_soc=%s%% cur_pvlimit=%sW last_push=%sW battery_charge=%sW",
+            "[Mode8 Export-First] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW, measured_power=%sW exp_lim=%sW export_margin=%sW inverter_limit=%sW soc=%s%% max_soc=%s%% cur_pvlimit=%sW last_push=%sW battery_charge=%sW",
             pv,
             houseload,
             houseload_alt,
@@ -1371,7 +1372,6 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             export_margin_w,
             inverter_limit,
             battery_capacity,
-            min_discharge_soc,
             max_charge_soc,
             cur_pvlimit,
             cur_push,
@@ -1428,27 +1428,25 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         else:
             # Deficit path: discharge battery up to the current house deficit (if SOC allows).
             deficit = export_deadband_w - grid_balance - pv
-            if battery_capacity > min_discharge_soc:
-                desired_push = min(deficit, 30000)
-                pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
-                # Safety: do not discharge above the instantaneous deficit.
-                if pushmode_power > deficit:
-                    _LOGGER.debug(
-                        "[Mode8 Export-First] clamp discharge to deficit: push=%sW -> %sW (pv=%sW balance=%sW)",
-                        pushmode_power,
-                        deficit,
-                        pv,
-                        grid_balance,
-                    )
-                    pushmode_power = deficit
-            else:
-                desired_push = 0
-                pushmode_power = 0
+            desired_push, max_discharge, bms_cap_w, pct_cap_w = autorepeat_bms_charge(datadict, battery_capacity, min_discharge_soc, deficit, False)
+            pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
+            # Safety: do not discharge above the instantaneous deficit.
+            if pushmode_power > deficit:
+                _LOGGER.debug(
+                    "[Mode8 Export-First] clamp discharge to deficit: push=%sW -> %sW (pv=%sW balance=%sW)",
+                    pushmode_power,
+                    deficit,
+                    pv,
+                    grid_balance,
+                )
+                pushmode_power = deficit
 
             _LOGGER.debug(
-                "[Mode8 Export-First] deficit: deficit=%sW soc=%s%% desired_push=%sW -> chosen_push=%sW",
+                "[Mode8 Export-First] deficit: deficit=%sW within_bms=%sW bms_cap≈%sW pct_cap=%sW -> desired=%sW actual=%sW",
                 deficit,
-                battery_capacity,
+                max_discharge,
+                bms_cap_w,
+                pct_cap_w,
                 desired_push,
                 pushmode_power,
             )
@@ -1479,19 +1477,18 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         pushmode_power = 0  # +ve = discharge, -ve = charge
 
         # SOC bounds
-        max_charge_soc = min(target_soc, datadict.get("battery_charge_upper_soc", 100))
+        max_charge_soc = min(target_soc, max_charge_soc)
 
         # Determine currently requested charge rate to allow filtering
         cur_push = (-battery_charge) if (cur_push := datadict.get("remotecontrol_current_pushmode_power", None)) is None else cur_push
         # Debug inputs
         _LOGGER.debug(
-            "[Mode8 Grid Control] inputs grid_target=%sW pv=%sW hl=%sW hl_alt=%sW (using hl_alt) soc=%s%% min_soc=%s%% max_soc=%s%% last_push=%sW battery_charge=%sW",
+            "[Mode8 Grid Control] inputs grid_target=%sW pv=%sW hl=%sW hl_alt=%sW (using hl_alt) soc=%s%% max_soc=%s%% last_push=%sW battery_charge=%sW",
             grid_target,
             pv,
             houseload,
             houseload_alt,
             battery_capacity,
-            min_discharge_soc,
             max_charge_soc,
             cur_push,
             battery_charge,
@@ -1522,17 +1519,15 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         else:
             # Deficit, discharge the battery where possible
             deficit = power_balance
-            if battery_capacity > min_discharge_soc:
-                desired_push = min(deficit, 30000)
-                pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
-            else:
-                desired_push = 0
-                pushmode_power = 0
+            desired_push, max_discharge, bms_cap_w, pct_cap_w = autorepeat_bms_charge(datadict, battery_capacity, min_discharge_soc, deficit, False)
+            pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
 
             _LOGGER.debug(
-                "[Mode8 Grid Control] discharge: deficit=%sW soc=%s%% desired_push=%sW -> chosen_push=%sW",
+                "[Mode8 Grid Control] discharge: deficit=%sW within_bms=%sW bms_cap≈%sW pct_cap=%sW -> desired=%sW actual=%sW",
                 deficit,
-                battery_capacity,
+                max_discharge,
+                bms_cap_w,
+                pct_cap_w,
                 desired_push,
                 pushmode_power,
             )
@@ -1551,9 +1546,10 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         _LOGGER.debug("import shaving: old_pushmode_power:%sW new pushmode_power:%sW", old_pushmode_power, pushmode_power)
 
     # If commanding a discharge, but the battery capacity is at minimum
-    if pushmode_power > 0 and battery_capacity <= min_discharge_soc:
+    clamp_soc_limit = datadict.get("remotecontrol_minimum_soc_8_9", 10)
+    if pushmode_power > 0 and battery_capacity <= clamp_soc_limit:
         # Then stop pushing.
-        _LOGGER.debug("minimum soc limiter: requested pushmode_power:%sW but clamping to 0W", pushmode_power)
+        _LOGGER.debug("[Mode8] Battery is at configured Minimum SoC (%s%%). Requested %sW has been clamped to 0W", clamp_soc_limit, pushmode_power)
         pushmode_power = 0
 
     # res sequence only valid for mode 8 and  submodes of mode 8
