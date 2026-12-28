@@ -13605,13 +13605,9 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith(("F3D", "F3E")):
             invertertype = AC | GEN3 | X3  # RetroFit
             self.inverter_model = "X3-RetroFit"
-        elif seriesnumber.startswith(("63130", "63150", "63160")):
+        elif seriesnumber.startswith(("63130", "63150", "63160", "H106")):
             invertertype = HYBRID | GEN4 | X1  # Gen4 X1 3.0-6.0kW (TIGO TSI 3kW-6kW)
-            self.inverter_model = f"X1-TIGO-TSI-{seriesnumber[3:4]}.{seriesnumber[4:5]}kW"
-        elif seriesnumber.startswith("H106"):
-            # 5th char is not fractional kW on H106* serials (observed H1061... on 6.0 kW TSI-6K1D)
-            invertertype = HYBRID | GEN4 | X1  # Gen4 X1 6.0kW (TIGO TSI-6K1D)
-            self.inverter_model = "X1-TIGO-TSI-6.0kW"
+            self.inverter_model = f"X1-TIGO-TSI-{seriesnumber[3:4]}.0kW"
         elif seriesnumber.startswith(("H43", "H44", "H450", "H460", "H475")):
             invertertype = HYBRID | GEN4 | X1  # Gen4 X1 3kW-7.5kW
             self.inverter_model = f"X1-Hybrid-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"
