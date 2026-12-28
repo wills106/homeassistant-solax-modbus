@@ -907,55 +907,51 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
     return {"action": WRITE_MULTI_MODBUS, "data": res}
 
 
-def autorepeat_bms_charge(datadict: dict[str, Any], battery_capacity: float, max_charge_soc: float, available: float) -> tuple[int, int, int, int]:
-    # Determines max rate for charging battery
+def autorepeat_bms_charge(
+    datadict: dict[str, Any], battery_capacity: float, soc_limit: float, requested_power: float, charging: bool = True
+) -> tuple[int, int, int, int]:
+    # Determines max rate for charging or discharging the battery
 
-    # User cap (% of BMS max charge power).
-    factor_pct = datadict.get("export_first_battery_charge_limit_8_9", 100)
+    # Limits are set based on the parallel mode and whether charging or discharging
+    is_parallel = datadict.get("parallel_setting", "Free") != "Free"
+    if charging:
+        rate_limit_key = "remotecontrol_battery_charge_limit_8_9"
+        power_limit_key = "pm_charge_power_limit" if is_parallel else "battery_max_charge_power"
+    else:
+        rate_limit_key = "remotecontrol_battery_discharge_limit_8_9"
+        power_limit_key = "pm_discharge_power_limit" if is_parallel else "battery_max_discharge_power"
+
+    # User cap (% of BMS max power).
+    factor_pct = datadict.get(rate_limit_key, 100)
     try:
         f = max(0.0, min(1.0, float(factor_pct) / 100.0))
     except Exception:
         f = 1.0
 
-    # Near full charge rate limit
-    chargeable_soc = max(0, max_charge_soc - battery_capacity)
-    if chargeable_soc <= 4:
-        # For last few % of charge, further reduce the rate limit to account
-        # for non-ideal charging curves and reduce battery wear
-        f = f * (float(chargeable_soc + 2.0) / 6.0)
+    # Check battery max (dis)charge power
+    bms_cap_w = datadict.get(power_limit_key, 0)
 
-    # Determine battery max charge power
-    if datadict.get("parallel_setting", "Free") != "Free":
-        # For parallel, use the PM charge power limit
-        bms_cap_w = datadict.get("pm_charge_power_limit", 0)
-    else:
-        # Otherwise try first reading limit from total sensor
-        bms_cap_w = datadict.get("battery_max_charge_power", None)
-        if not isinstance(bms_cap_w, (int, float)) or bms_cap_w <= 0:
-            # If not available, try summing individual BMS estimates
-            bms_1_cap_w = datadict.get("bms_max_charge", None) or 0
-            bms_2_cap_w = datadict.get("bms_2_max_charge", None) or 0
-            bms_cap_w = bms_1_cap_w + bms_2_cap_w
-        if bms_cap_w <= 0:
-            # If still not found, failback guess using default voltage and max charge current
-            bms_cap_w = datadict.get("battery_charge_max_current", 20) * 360
-        bms_cap_w = int(bms_cap_w)
+    # For last few % of charge, taper the charge to avoid blowing past
+    # the target when using high charge rates.
+    remaining_soc = max(0, soc_limit - battery_capacity if charging else battery_capacity - soc_limit)
+    if remaining_soc <= 4:
+        f = f * (float(remaining_soc + 2.0) / 6.0)
 
     # Cap BMS charge to user defined percentage. f is in range 0-1 so this is always same or lower
     pct_cap_w = int(f * bms_cap_w)
 
-    # If battery can be charged
-    if battery_capacity < max_charge_soc:
-        # Limit to charge rate to lesser of the available
+    # If not at SoC limit
+    if remaining_soc > 0:
+        # Limit to (dis)charge rate to lesser of the available
         # power and the %age capped charge limit.
-        max_charge = int(max(0, pct_cap_w))
-        desired_charge = int(max(0, min(available, pct_cap_w)))
+        max_power = int(max(0, pct_cap_w))
+        selected_power = int(max(0, min(requested_power, pct_cap_w)))
     else:
-        # Can't charge the battery
-        max_charge = 0
-        desired_charge = 0
+        # Can't (dis)charge the battery
+        max_power = 0
+        selected_power = 0
 
-    return desired_charge, max_charge, bms_cap_w, pct_cap_w
+    return selected_power, max_power, bms_cap_w, pct_cap_w
 
 
 def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, datadict: dict[str, Any]) -> dict[str, Any]:
@@ -2262,23 +2258,26 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
             "battery_charge_upper_soc",
             "export_control_user_limit",
         ),
-        autorepeat_optional_dependencies=(
-            "generator_power",
-            "battery_max_charge_power",
-            "bms_max_charge",
-            "bms_2_max_charge",
-        ),
+        autorepeat_optional_dependencies=("generator_power",),
         autorepeat_parallel_dependencies={
             "Free": (
+                "battery_max_charge_power",
+                "battery_max_discharge_power",
                 "inverter_power",
                 "pv_power_total",
                 "battery_power_charge",
                 "house_load",
                 "house_load_alt",
-                "battery_charge_max_current",
                 "inverter_power_type",
             ),
-            "Master": ("pm_charge_power_limit", "pm_total_pv_power", "pm_total_inverter_power", "pm_battery_power_charge", "pm_total_house_load"),
+            "Master": (
+                "pm_charge_power_limit",
+                "pm_discharge_power_limit",
+                "pm_total_pv_power",
+                "pm_total_inverter_power",
+                "pm_battery_power_charge",
+                "pm_total_house_load",
+            ),
         },
         autorepeat_cadence=("measured_power", "pv_power_total", "inverter_power", "battery_power_charge"),
     ),
@@ -2730,7 +2729,23 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
     ),
     SolaxModbusNumberEntityDescription(
         name="Battery Charge Limit (Mode 8)",
-        key="export_first_battery_charge_limit_8_9",
+        key="remotecontrol_battery_charge_limit_8_9",
+        unique_id_key="export_first_battery_charge_limit_8_9",
+        device_group="vpp",
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        native_min_value=0,
+        native_max_value=100,
+        native_step=1,
+        native_unit_of_measurement=PERCENTAGE,
+        initvalue=100,
+        register_data_type=REGISTER_U16,
+        write_method=WRITE_DATA_LOCAL,
+        fmt="i",
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Battery Discharge Limit (Mode 8)",
+        key="remotecontrol_battery_discharge_limit_8_9",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         native_min_value=0,
