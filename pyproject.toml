@@ -5,7 +5,7 @@ description = "SolaX Modbus integration for Home Assistant"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "pymodbus>=3.8.3,<3.17",
+    "pymodbus>=3.8.3,<=3.17",
     "tmodbus[async-serial]>=0.5.0",
 ]
 
