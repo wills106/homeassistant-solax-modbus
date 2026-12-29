@@ -22,6 +22,8 @@ test = [
     # Bluetooth fixtures patch; keep the last plugin-compatible series.
     "habluetooth<10",
     "pytest>=8.0.0",
+    "pymodbus==3.8.3; python_version < '3.14'",
+    "pymodbus==3.13.1; python_version >= '3.14'",
     "homeassistant==2025.1.0; python_version < '3.14'",
     "homeassistant==2026.9.4; python_version >= '3.14'",
     "pytest-homeassistant-custom-component==0.13.201; python_version < '3.14'",
