@@ -1548,7 +1548,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         _LOGGER.debug("import shaving: old_pushmode_power:%sW new pushmode_power:%sW", old_pushmode_power, pushmode_power)
 
     # If commanding a discharge, but the battery capacity is at minimum
-    clamp_soc_limit = datadict.get("remotecontrol_minimum_soc_8_9", 10)
+    clamp_soc_limit = max(min_discharge_soc, datadict.get("remotecontrol_minimum_soc_8_9", 10))
     if pushmode_power > 0 and battery_capacity <= clamp_soc_limit:
         # Then stop pushing.
         _LOGGER.debug("[Mode8] Battery is at configured Minimum SoC (%s%%). Requested %sW has been clamped to 0W", clamp_soc_limit, pushmode_power)
