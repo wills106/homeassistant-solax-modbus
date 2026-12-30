@@ -41,6 +41,7 @@ nav:
   - Entity description: sofar-entity-description.md
   - Energy storage modes: sofar-energy-storage-modes.md
   - Feed-In limitation: sofar-feedin-limitation.md
+  - Reactive power control: sofar-reactive-power-control.md
 - Viessmann / GoodWe:
   - Installation: viessmann-installation.md
 - SolaX:
