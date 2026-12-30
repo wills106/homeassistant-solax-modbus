@@ -141,6 +141,12 @@ GEN4_X3_INVERTER_FAULTS = {
     31: "Earth Relay Fault",
 }
 
+GEN4_X1_ESS_INVERTER_FAULTS = {
+    **GEN4_X1_INVERTER_FAULTS,
+    9: "DCV OCP Fault",
+    16: "Arc Fault",
+}
+
 GEN4_X3_ESS_INVERTER_FAULTS = {
     **GEN4_X3_INVERTER_FAULTS,
     16: "Arc Fault",
@@ -193,7 +199,7 @@ GEN4_MANAGER_FAULTS = {
     11: "Fan 2 Fault",
 }
 
-GEN4_X3_ESS_MANAGER_FAULTS = {
+GEN4_ESS_MANAGER_FAULTS = {
     **GEN4_MANAGER_FAULTS,
     3: "DataHub Comms Error",
     7: "DSP Run Boot Fault",

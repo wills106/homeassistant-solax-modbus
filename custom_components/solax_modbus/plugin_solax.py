@@ -85,10 +85,11 @@ from .solax_faults import (
     GEN3_MANAGER_FAULTS,
     GEN3_X1_INVERTER_FAULTS,
     GEN3_X3_INVERTER_FAULTS,
+    GEN4_ESS_MANAGER_FAULTS,
     GEN4_MANAGER_FAULTS,
+    GEN4_X1_ESS_INVERTER_FAULTS,
     GEN4_X1_INVERTER_FAULTS,
     GEN4_X3_ESS_INVERTER_FAULTS,
-    GEN4_X3_ESS_MANAGER_FAULTS,
     GEN4_X3_INVERTER_FAULTS,
 )
 
@@ -4833,9 +4834,10 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
             (GEN2, X1, None, None, GEN2_X1_INVERTER_FAULTS),
             (GEN3, X1, None, None, GEN3_X1_INVERTER_FAULTS),
             (GEN3, X3, None, None, GEN3_X3_INVERTER_FAULTS),
-            (GEN4, X1, 1, 99, GEN4_X1_INVERTER_FAULTS),
-            (GEN4, X3, 1, 99, GEN4_X3_INVERTER_FAULTS),
-            (GEN4, X3, 100, None, GEN4_X3_ESS_INVERTER_FAULTS),
+            (GEN4 | GEN5, X1, 1, 99, GEN4_X1_INVERTER_FAULTS),
+            (GEN4 | GEN5, X3, 1, 99, GEN4_X3_INVERTER_FAULTS),
+            (GEN4 | GEN5 | GEN6, X1, 100, None, GEN4_X1_ESS_INVERTER_FAULTS),
+            (GEN4 | GEN5 | GEN6, X3, 100, None, GEN4_X3_ESS_INVERTER_FAULTS),
         )
     ],
     *[
@@ -4875,8 +4877,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         for generation, phases, min_version, max_version, fault_bits in (
             (GEN2, X1, None, None, GEN2_X1_MANAGER_FAULTS),
             (GEN3, X1 | X3, None, None, GEN3_MANAGER_FAULTS),
-            (GEN4, X1 | X3, 1, 99, GEN4_MANAGER_FAULTS),
-            (GEN4, X3, 100, None, GEN4_X3_ESS_MANAGER_FAULTS),
+            (GEN4 | GEN5, X1 | X3, 1, 99, GEN4_MANAGER_FAULTS),
+            (GEN4 | GEN5 | GEN6, X1 | X3, 100, None, GEN4_ESS_MANAGER_FAULTS),
         )
     ],
     #####
