@@ -5687,7 +5687,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         key="vpp_exit_idle_enable",
         register=0xB4,
         register_type=REG_HOLDING,
-        allowedtypes=AC | HYBRID | GEN4,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
