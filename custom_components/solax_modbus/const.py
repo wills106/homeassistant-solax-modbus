@@ -3,9 +3,9 @@ import pathlib
 from collections.abc import Awaitable, Callable, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 from homeassistant.components.button import ButtonEntityDescription
 from homeassistant.components.number import NumberEntityDescription
@@ -467,7 +467,7 @@ class plugin_base:
     SELECT_TYPES: Sequence[BaseModbusSelectEntityDescription]
     SWITCH_TYPES: Sequence[BaseModbusSwitchEntityDescription]
     TIME_TYPES: Sequence[BaseModbusTimeEntityDescription]
-    EXTERNAL_SOURCE_TYPES: dict[str, UnitOfPower | None] = field(default_factory=dict)
+    EXTERNAL_SOURCE_TYPES: dict[str, UnitOfPower | Literal["%"] | None] = field(default_factory=dict)
     DEVICE_GROUP_NAMES: dict[str, str] = field(default_factory=dict)
     BATTERY_CONFIG: base_battery_config | None = None
     ENERGY_DASHBOARD_MAPPING: Any = None  # Optional energy dashboard configuration
@@ -655,6 +655,19 @@ def value_function_gain_offset(initval: Any, descr: Any, datadict: dict[str, Any
     return float((initval + offset) * (gain / 100.0))
 
 
+def value_function_measured_power(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Load house to grid feed-in power from the primary meter source"""
+    # Determine the source sensor, which must be the first entry in depends_on
+    depends_on: list[str] | None = getattr(descr, "depends_on", None)
+    if depends_on is None:
+        return 0
+    source = depends_on[0]
+
+    # Read the source value and apply optional gain/offset correction to the
+    # raw value to account for CT inaccuracies
+    return value_function_gain_offset(datadict.get(source), descr, datadict)
+
+
 def value_function_grid_import(initval: Any, descr: Any, datadict: dict[str, Any]) -> int | float:
     """Calculate grid import power."""
     val: int | float = datadict.get("measured_power", 0)
@@ -756,8 +769,7 @@ def value_function_rtc(initval: Any, descr: Any, datadict: dict[str, Any]) -> da
             rtc_hours,
             rtc_minutes,
             rtc_seconds,
-            tzinfo=datetime.now().astimezone().tzinfo,
-        )
+        ).astimezone(UTC)
     except Exception:
         return None
 
@@ -773,8 +785,94 @@ def value_function_rtc_ymd(initval: Any, descr: Any, datadict: dict[str, Any]) -
             rtc_minutes,
             rtc_seconds,
         ) = initval
-        val = f"{rtc_days:02}/{rtc_months:02}/{rtc_years % 100:02} {rtc_hours:02}:{rtc_minutes:02}:{rtc_seconds:02}"
-        return datetime.strptime(val, "%d/%m/%y %H:%M:%S")  # ok since sensor.py has been adapted
+        return datetime(
+            2000 + rtc_years % 100,
+            rtc_months,
+            rtc_days,
+            rtc_hours,
+            rtc_minutes,
+            rtc_seconds,
+        ).astimezone(UTC)
+    except Exception:
+        return None
+
+
+def value_function_sync_rtc_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> list[tuple[str, int]]:
+    """Generate RTC sync values in [MMSS, DDHH, YYMM] order with packed bytes."""
+    now = datetime.now()
+    return [
+        (
+            REGISTER_U16,
+            (now.minute << 8) + (now.second % 256),
+        ),
+        (
+            REGISTER_U16,
+            (now.day << 8) + (now.hour % 256),
+        ),
+        (
+            REGISTER_U16,
+            ((now.year % 100) << 8) + (now.month % 256),
+        ),
+    ]
+
+
+def value_function_sync_rtc_ymd_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> list[tuple[str, int]]:
+    """Generate RTC sync values in [YYMM, DDHH, MMSS] order with packed bytes."""
+    now = datetime.now()
+    return [
+        (
+            REGISTER_U16,
+            ((now.year % 100) << 8) + (now.month % 256),
+        ),
+        (
+            REGISTER_U16,
+            (now.day << 8) + (now.hour % 256),
+        ),
+        (
+            REGISTER_U16,
+            (now.minute << 8) + (now.second % 256),
+        ),
+    ]
+
+
+def value_function_rtc_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> datetime | None:
+    """Parse RTC value in [MMSS, DDHH, YYMM] order with packed bytes."""
+    try:
+        (
+            rtc_minutesecond,
+            rtc_dayhour,
+            rtc_yearmonth,
+        ) = initval
+        initval = [
+            rtc_minutesecond % 256,
+            rtc_minutesecond >> 8,
+            rtc_dayhour % 256,
+            rtc_dayhour >> 8,
+            rtc_yearmonth % 256,
+            rtc_yearmonth >> 8,
+        ]
+        return value_function_rtc(initval, descr, datadict)
+    except Exception:
+        return None
+
+
+def value_function_rtc_ymd_bytes(initval: Any, descr: Any, datadict: dict[str, Any]) -> datetime | None:
+    """Parse RTC value in [YYMM, DDHH, MMSS] order with packed bytes."""
+    try:
+        (
+            rtc_yearmonth,
+            rtc_dayhour,
+            rtc_minutesecond,
+        ) = initval
+        initval = [
+            rtc_minutesecond % 256,
+            rtc_minutesecond >> 8,
+            rtc_dayhour % 256,
+            rtc_dayhour >> 8,
+            rtc_yearmonth % 256,
+            rtc_yearmonth >> 8,
+        ]
+        return value_function_rtc(initval, descr, datadict)
     except Exception:
         return None
 
