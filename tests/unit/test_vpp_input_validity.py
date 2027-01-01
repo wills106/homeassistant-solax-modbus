@@ -133,15 +133,12 @@ async def test_bms_fallback_selects_real_current_and_voltage(battery: int, bms_c
     ],
 )
 @pytest.mark.parametrize(("pv", "grid"), [(0, -1000), (40000, 25000)])
-async def test_missing_required_charge_current_stops_every_submode(mode: str, pv: int, grid: int) -> None:
+async def test_missing_required_charge_power_stops_every_submode(mode: str, pv: int, grid: int) -> None:
     hub, power, settings, values, function = setup_vpp()
     hub.data["remotecontrol_power_control_mode"] = mode
     values.update(pv_power_1=pv, measured_power=grid)
-    for key in ("bms_max_charge", "bms_2_max_charge"):
-        hub.sensorDescriptions[key] = computed(key)
-        hub.data[key] = 8000
     await prime(hub, power, settings)
-    hub._computed_input_observations.pop("battery_charge_max_current")
+    hub._computed_input_observations.pop("battery_max_charge_power_raw")
     await hub._refresh_interval_group_once(power)
     assert function.call_args.args[0] == BUTTONREPEAT_POST
     assert hub.data["remotecontrol_current_pushmode_power"] is None
@@ -150,7 +147,7 @@ async def test_missing_required_charge_current_stops_every_submode(mode: str, pv
 @pytest.mark.asyncio
 async def test_valid_total_charge_limit_does_not_require_unused_individual_limits() -> None:
     hub, power, settings, values, function = setup_vpp()
-    key = "battery_max_charge_power"
+    key = "battery_max_charge_power_raw"
     hub.sensorDescriptions[key] = replace(next(d for d in SENSOR_TYPES_MAIN if d.key == key), scan_group="scan_interval")
     values[key] = 6000
     group = make_group()
@@ -231,8 +228,8 @@ async def test_modes_1_to_7_validate_parallel_sources() -> None:
 async def test_healthy_loop_matches_existing_controller_for_one_step(mode: str, pv: int, grid: int) -> None:
     hub, power, settings, values, _function = setup_vpp()
     hub.data["remotecontrol_power_control_mode"] = mode
-    values.update(pv_power_1=pv, measured_power=grid, battery_max_charge_power=6000)
-    key = "battery_max_charge_power"
+    values.update(pv_power_1=pv, measured_power=grid, battery_max_charge_power_raw=6000)
+    key = "battery_max_charge_power_raw"
     hub.sensorDescriptions[key] = replace(next(d for d in SENSOR_TYPES_MAIN if d.key == key), scan_group="scan_interval")
     group = make_group()
     group.holdingBlocks = [SimpleNamespace(start=3, descriptions={0: hub.sensorDescriptions[key]})]

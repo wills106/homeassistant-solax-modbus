@@ -20,7 +20,7 @@ async def test_zero_clipping_step_cannot_bypass_invalid_charge_limits() -> None:
         hub.sensorDescriptions[key] = computed(key)
         hub.data[key] = 8000  # A cached number has no accepted measurement.
     await prime(hub, power, settings)
-    hub._computed_input_observations.pop("battery_charge_max_current")
+    hub._computed_input_observations.pop("battery_max_charge_power_raw")
     hub.data.update(
         remotecontrol_power_control_mode="Negative Injection Price",
         remotecontrol_current_pushmode_power=-1000,
@@ -38,7 +38,7 @@ async def test_zero_clipping_step_cannot_bypass_invalid_charge_limits() -> None:
 @pytest.mark.parametrize("step", [0, None])
 async def test_clipping_step_defaults_preserve_healthy_regulator_payload(step: Any) -> None:
     hub, power, settings, values, _function = setup_vpp()
-    key = "battery_max_charge_power"
+    key = "battery_max_charge_power_raw"
     hub.sensorDescriptions[key] = replace(next(d for d in SENSOR_TYPES_MAIN if d.key == key), scan_group="scan_interval")
     values[key] = 6000
     group = make_group()
