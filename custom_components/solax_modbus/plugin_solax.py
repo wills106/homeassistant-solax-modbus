@@ -1813,9 +1813,9 @@ def value_function_pm_battery_capacity(initval: int, descr: Any, datadict: dict[
     parallel_setting = datadict.get("parallel_setting", "Free")
     if parallel_setting == "Free":
         return battery_capacity
-    # If we are in parallel mode, then find the minimum SoC across slave devices
+    # If we are in parallel mode, then find the minimum SoC across slave devices too
     count: int = datadict.get("pm_inverter_count") or 0
-    for idx, slave_key in enumerate(("battery_capacity", "pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge")):
+    for idx, slave_key in enumerate(("pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge")):
         slave_capacity = datadict.get(slave_key)
         if idx < count - 1 and slave_capacity is not None:
             battery_capacity = min(battery_capacity, slave_capacity)
