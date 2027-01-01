@@ -268,30 +268,6 @@ def _ensure_hub_data(hub: Any) -> dict[str, Any]:
     return data
 
 
-async def async_read_modbus_protocol_version(hub: Any) -> int:
-    """Read the Modbus protocol document version used for register-map gating."""
-    data = _ensure_hub_data(hub)
-    version = 0
-    inverter_data = None
-    try:
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=0x82, count=1)
-        if inverter_data is not None and not inverter_data.isError():
-            version = int(inverter_data.registers[0])
-    except Exception:
-        _LOGGER.debug("%s: attempt to read Modbus protocol version failed data: %s", hub.name, inverter_data, exc_info=True)
-
-    if 0 < version < 1000:
-        hub.modbus_protocol_version = version
-        data["modbus_protocol_version"] = version
-        _LOGGER.info("%s: Modbus protocol document version detected: %s", hub.name, version)
-        return version
-
-    hub.modbus_protocol_version = None
-    data.pop("modbus_protocol_version", None)
-    _LOGGER.debug("%s: Modbus protocol document version unavailable", hub.name)
-    return 0
-
-
 async def async_read_inverter_firmware_info(hub: Any) -> int:
     """Read early firmware metadata used for device info and protocol-specific register maps."""
     data = _ensure_hub_data(hub)
@@ -2029,13 +2005,6 @@ def value_function_software_version_g3(initval: int, descr: Any, datadict: dict[
     )
 
 
-def value_function_modbus_protocol_version(datadict: dict[str, Any]) -> int:
-    try:
-        return int(datadict.get("modbus_protocol_version") or 0)
-    except (TypeError, ValueError):
-        return 0
-
-
 def value_function_software_version_mic(initval: int, descr: Any, datadict: dict[str, Any]) -> str | None:
     """MIC firmware version. firmware_dsp / firmware_arm hold the full version ÷100 encoded.
 
@@ -2371,6 +2340,7 @@ MAX_CURRENTS: list[tuple[str, int | float]] = [
     ("H450", 30),  # Gen4 X1 5kW
     ("H449", 30),  # Gen4 X1 5kW
     ("H460", 30),  # Gen4 X1 6kW
+    ("H106", 30),  # Gen4 X1 6kW TIGO TSI-6K1D
     ("H475", 30),  # Gen4 X1 7.5kW
     ("PRE", 30),  # Gen4 X1 RetroFit
     ("PRI", 30),  # Gen3 X1 FIT
@@ -13604,9 +13574,9 @@ class solax_plugin(plugin_base):
         elif seriesnumber.startswith(("F3D", "F3E")):
             invertertype = AC | GEN3 | X3  # RetroFit
             self.inverter_model = "X3-RetroFit"
-        elif seriesnumber.startswith(("63130", "63150", "63160")):
+        elif seriesnumber.startswith(("63130", "63150", "63160", "H106")):
             invertertype = HYBRID | GEN4 | X1  # Gen4 X1 3.0-6.0kW (TIGO TSI 3kW-6kW)
-            self.inverter_model = f"X1-TIGO-TSI-{seriesnumber[3:4]}.{seriesnumber[4:5]}kW"
+            self.inverter_model = f"X1-TIGO-TSI-{seriesnumber[3:4]}.0kW"
         elif seriesnumber.startswith(("H43", "H44", "H450", "H460", "H475")):
             invertertype = HYBRID | GEN4 | X1  # Gen4 X1 3kW-7.5kW
             self.inverter_model = f"X1-Hybrid-{seriesnumber[2:3]}.{seriesnumber[3:4]}kW"

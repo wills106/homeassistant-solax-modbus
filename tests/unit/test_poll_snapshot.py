@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from homeassistant.const import CONF_SCAN_INTERVAL
 from modbus_connection.exceptions import ModbusExceptionError
-from pymodbus.pdu import ExceptionResponse
 from tmodbus.exceptions import error_code_to_exception_map
 
 from custom_components.solax_modbus import BlockReadResult, PendingWrite, SolaXModbusHub
@@ -17,6 +16,7 @@ from custom_components.solax_modbus.modbus_transport import CoreModbusUnitError
 from custom_components.solax_modbus.plugin_sofar import battery_config
 from custom_components.solax_modbus.plugin_solax import AUTOREPEAT_VPP_LOCAL_OUTPUTS, SENSOR_TYPES_MAIN
 from custom_components.solax_modbus.plugin_solax_ev_charger import plugin_instance as ev_charger
+from custom_components.solax_modbus.pymodbus_compat import make_exception_response
 from custom_components.solax_modbus.serial_modbus import SerialModbusError
 
 
@@ -796,7 +796,7 @@ def queue_write_with_transport(write: AsyncMock) -> tuple[Any, PendingWrite]:
 def failed_write(source: str, code: int) -> AsyncMock:
     """Mimic how each transport reports a Modbus exception response."""
     if source == "pymodbus":
-        return AsyncMock(return_value=ExceptionResponse(function_code=6, exception_code=code))
+        return AsyncMock(return_value=make_exception_response(function_code=6, exception_code=code))
     error: Exception
     if source == "core unit":
         error = CoreModbusUnitError("write failed")
@@ -849,7 +849,7 @@ async def test_rejected_queued_write_does_not_drop_its_replacement() -> None:
 
     async def reject_after_replacement(*args: Any, **kwargs: Any) -> Any:
         hub.writequeue[(newer.unit, newer.address)] = newer
-        return ExceptionResponse(function_code=6, exception_code=3)
+        return make_exception_response(function_code=6, exception_code=3)
 
     hub, _ = queue_write_with_transport(AsyncMock(side_effect=reject_after_replacement))
 
