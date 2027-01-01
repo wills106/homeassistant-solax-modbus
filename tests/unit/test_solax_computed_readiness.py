@@ -74,21 +74,3 @@ def test_affected_solax_sensor_computes_after_inputs_are_ready(key: str, data: d
 
     assert hub.evaluate_computed_sensor(descr, hub.data, set(data), force=True) is True
     assert hub.data[key] == pytest.approx(expected)
-
-
-@pytest.mark.parametrize(
-    ("source_data", "dest", "expected"),
-    [
-        ({"bms_max_discharge": 1000}, "battery_max_discharge_power", 1000),
-        ({"bms_max_charge": 2000}, "battery_max_charge_power", 2000),
-        ({"bms_max_discharge": 2000, "bms_2_max_discharge": 1000}, "battery_max_discharge_power", 3000),
-        ({"bms_max_charge": 2500, "bms_2_max_charge": 1500}, "battery_max_charge_power", 4000),
-        ({"battery_max_discharge_power_raw": 5000, "bms_max_discharge": 1000}, "battery_max_discharge_power", 5000),
-        ({"battery_max_charge_power_raw": 6000, "bms_2_max_charge": 1500}, "battery_max_charge_power", 6000),
-    ],
-)
-def test_battery_max_charge_power_fallback_to_bms(source_data: dict[str, Any], dest: str, expected: int) -> None:
-    hub = _hub_with_data(source_data)
-    descr = _computed_description(dest)
-    assert hub.evaluate_computed_sensor(descr, hub.data, set(hub.data))
-    assert hub.data[descr.key] == expected

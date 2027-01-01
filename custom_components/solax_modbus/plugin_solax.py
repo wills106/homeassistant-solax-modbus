@@ -1811,11 +1811,11 @@ def value_function_pm_battery_capacity(initval: int, descr: Any, datadict: dict[
     # Master SoC sets initial value. This sets the default should none of the slaves be contactable or not in parallel mode
     battery_capacity: int = datadict.get("battery_capacity") or 0
     parallel_setting = datadict.get("parallel_setting", "Free")
-    if parallel_setting == "Free":
+    if parallel_setting in ("Free", "Slave"):
         return battery_capacity
-    # If we are in parallel mode, then find the minimum SoC across slave devices
+    # If we are in parallel mode, then find the minimum SoC across slave devices too
     count: int = datadict.get("pm_inverter_count") or 0
-    for idx, slave_key in enumerate(("battery_capacity", "pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge")):
+    for idx, slave_key in enumerate(("pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge")):
         slave_capacity = datadict.get(slave_key)
         if idx < count - 1 and slave_capacity is not None:
             battery_capacity = min(battery_capacity, slave_capacity)
@@ -9958,7 +9958,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x1DD,
         register_type=REG_INPUT,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        entity_registry_enabled_default=False,
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:information",
     ),
@@ -10015,7 +10014,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         value_function=value_function_pm_battery_capacity,
         device_group="pm",
-        depends_on=["battery_capacity", "pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge", "pm_inverter_count", "parallel_setting"],
+        depends_on=["parallel_setting", "pm_inverter_count"],
+        optional_depends_on=["battery_capacity", "pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge"],
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
     ),
     SolaXModbusSensorEntityDescription(
