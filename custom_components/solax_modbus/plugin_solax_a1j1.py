@@ -37,8 +37,8 @@ from custom_components.solax_modbus.const import (
     BaseModbusSelectEntityDescription,
     BaseModbusSensorEntityDescription,
     plugin_base,
-    value_function_gen4time,
     value_function_rtc,
+    value_function_time_mmhh,
 )
 
 from .pymodbus_compat import DataType, convert_from_registers
@@ -93,7 +93,7 @@ SENSOR_TYPES: list[Any] = []
 async def async_read_serialnr(hub: Any, address: int) -> str | None:
     res = None
     try:
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7)
+        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7, skip_recovery_holdoff=True)
         if not inverter_data.isError():
             raw = convert_from_registers(inverter_data.registers[0:7], DataType.STRING, "big")  # type: ignore[attr-defined]  # Dynamic enum aliasing
             res = raw.decode("ascii", errors="ignore") if isinstance(raw, (bytes, bytearray)) else str(raw)
@@ -236,7 +236,7 @@ SENSOR_TYPES_MAIN: list[SolaXA1J1ModbusSensorEntityDescription] = [
         allowedtypes=J1,
         entity_registry_enabled_default=False,
         icon="mdi:battery-clock",
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
     ),
     SolaXA1J1ModbusSensorEntityDescription(
         name="Charger Stop Time 1",
@@ -245,7 +245,7 @@ SENSOR_TYPES_MAIN: list[SolaXA1J1ModbusSensorEntityDescription] = [
         allowedtypes=J1,
         entity_registry_enabled_default=False,
         icon="mdi:battery-clock",
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
     ),
     SolaXA1J1ModbusSensorEntityDescription(
         name="Charger Start Time 2",
@@ -254,7 +254,7 @@ SENSOR_TYPES_MAIN: list[SolaXA1J1ModbusSensorEntityDescription] = [
         allowedtypes=J1,
         entity_registry_enabled_default=False,
         icon="mdi:battery-clock",
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
     ),
     SolaXA1J1ModbusSensorEntityDescription(
         name="Charger Stop Time 2",
@@ -263,7 +263,7 @@ SENSOR_TYPES_MAIN: list[SolaXA1J1ModbusSensorEntityDescription] = [
         allowedtypes=J1,
         entity_registry_enabled_default=False,
         icon="mdi:battery-clock",
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
     ),
     SolaXA1J1ModbusSensorEntityDescription(
         name="ForceCharge SOC - Economic",
@@ -281,7 +281,7 @@ SENSOR_TYPES_MAIN: list[SolaXA1J1ModbusSensorEntityDescription] = [
         allowedtypes=J1,
         entity_registry_enabled_default=False,
         icon="mdi:battery-clock",
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
     ),
     SolaXA1J1ModbusSensorEntityDescription(
         name="Discharger Stop Time 1",
@@ -290,7 +290,7 @@ SENSOR_TYPES_MAIN: list[SolaXA1J1ModbusSensorEntityDescription] = [
         allowedtypes=J1,
         entity_registry_enabled_default=False,
         icon="mdi:battery-clock",
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
     ),
     SolaXA1J1ModbusSensorEntityDescription(
         name="Discharger Start Time 2",
@@ -299,7 +299,7 @@ SENSOR_TYPES_MAIN: list[SolaXA1J1ModbusSensorEntityDescription] = [
         allowedtypes=J1,
         entity_registry_enabled_default=False,
         icon="mdi:battery-clock",
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
     ),
     SolaXA1J1ModbusSensorEntityDescription(
         name="Discharger Stop Time 2",
@@ -308,7 +308,7 @@ SENSOR_TYPES_MAIN: list[SolaXA1J1ModbusSensorEntityDescription] = [
         allowedtypes=J1,
         entity_registry_enabled_default=False,
         icon="mdi:battery-clock",
-        scale=value_function_gen4time,
+        scale=value_function_time_mmhh,
     ),
     SolaXA1J1ModbusSensorEntityDescription(
         name="ForceCharge SOC - Green",

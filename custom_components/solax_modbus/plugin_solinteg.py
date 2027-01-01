@@ -101,10 +101,10 @@ _simple_switch = {0: "off", 1: "on"}
 # ====================== find inverter type and details ===========================================
 
 
-async def _read_serialnr(hub: Any, address: int = 10000, count: int = 8, swapbytes: bool = False) -> str | None:
+async def async_read_serialnr(hub: Any, address: int = 10000, count: int = 8, swapbytes: bool = False) -> str | None:
     res = None
     try:
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=count)
+        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=count, skip_recovery_holdoff=True)
         if inverter_data is not None and not inverter_data.isError():
             raw = convert_from_registers(inverter_data.registers[0:count], DataType.STRING, "big")  # type: ignore[attr-defined]  # DataType enum dynamic
             res = raw.decode("ascii", errors="ignore") if isinstance(raw, (bytes, bytearray)) else str(raw)
@@ -121,7 +121,7 @@ async def _read_serialnr(hub: Any, address: int = 10000, count: int = 8, swapbyt
     return res
 
 
-async def _read_model(hub: Any, address: int = 10008) -> int | None:
+async def async_read_model(hub: Any, address: int = 10008) -> int | None:
     res = None
     try:
         inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=1)
@@ -142,7 +142,7 @@ def _bytes_str(b_array: list[int]) -> str:
 
 
 def _model_str(val: int) -> str:
-    # Mapping based on Solinteg documentation in issue #2158 and the confirmed model in #2416.
+    # Mapping based on Solinteg documentation in issue #2158 and the confirmed models in #2416 and #2607.
     d: dict[int, list[str] | dict[int, str]] = {
         30: [
             "MHT-4K-25",
@@ -199,6 +199,7 @@ def _model_str(val: int) -> str:
             "M2HT-110K-300",
             "M2HT-125K-300",
         ],
+        44: {9: "M2HT-30K-80"},
     }
     try:
         bh, bl = val // 256, val % 256
@@ -2072,11 +2073,11 @@ class solinteg_plugin(plugin_base):
 
     async def async_determineInverterType(self, hub: Any, configdict: dict[str, Any]) -> int:
         _LOGGER.info("%s: trying to determine inverter type", hub.name)
-        seriesnumber = await _read_serialnr(hub)
+        seriesnumber = await async_read_serialnr(hub)
         if not seriesnumber:
             _LOGGER.error("%s: cannot find serial number, even not for other Inverter", hub.name)
 
-        model = await _read_model(hub)
+        model = await async_read_model(hub)
         if model is None or model == 0:
             _LOGGER.error("%s: could not read inverter model", hub.name)
             return 0
@@ -2085,10 +2086,10 @@ class solinteg_plugin(plugin_base):
 
         bh, bl = model // 256, model % 256
         invertertype = 0
-        if bh in [30, 31, 32, 40, 41, 42, 43]:
+        if bh in [30, 31, 32, 40, 41, 42, 43, 44]:
             invertertype = invertertype | HYBRID
 
-        if bh in [30, 32, 41, 42, 43]:
+        if bh in [30, 32, 41, 42, 43, 44]:
             invertertype = invertertype | X3
         else:
             invertertype = invertertype | X1
@@ -2098,7 +2099,7 @@ class solinteg_plugin(plugin_base):
         elif bh == 43:
             mppt = 6
             invertertype = invertertype | MPPT6
-        elif bh in [32, 41]:
+        elif bh in [32, 41, 44]:
             mppt = 4
             invertertype = invertertype | MPPT4
         else:

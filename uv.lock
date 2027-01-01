@@ -2067,7 +2067,8 @@ name = "homeassistant-solax-modbus"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "pymodbus" },
+    { name = "pymodbus", version = "3.8.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14.2'" },
+    { name = "pymodbus", version = "3.13.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14.2'" },
     { name = "tmodbus", extra = ["async-serial"] },
 ]
 
@@ -2079,9 +2080,12 @@ dev = [
     { name = "ruff" },
 ]
 test = [
+    { name = "habluetooth" },
     { name = "homeassistant", version = "2025.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14.2'" },
     { name = "homeassistant", version = "2026.9.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14.2'" },
     { name = "modbus-connection" },
+    { name = "pymodbus", version = "3.8.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14.2'" },
+    { name = "pymodbus", version = "3.13.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14.2'" },
     { name = "pytest", version = "8.3.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14.2'" },
     { name = "pytest", version = "9.0.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14.2'" },
     { name = "pytest-asyncio", version = "0.24.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14.2'" },
@@ -2094,7 +2098,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pymodbus", specifier = ">=3.8.3" },
+    { name = "pymodbus", specifier = ">=3.8.3,<=3.17" },
     { name = "tmodbus", extras = ["async-serial"], specifier = ">=0.5.0" },
 ]
 
@@ -2106,9 +2110,12 @@ dev = [
     { name = "ruff", specifier = ">=0.14.14" },
 ]
 test = [
+    { name = "habluetooth", specifier = "<10" },
     { name = "homeassistant", marker = "python_full_version < '3.14'", specifier = "==2025.1.0" },
     { name = "homeassistant", marker = "python_full_version >= '3.14'", specifier = "==2026.9.4" },
     { name = "modbus-connection", specifier = "==4.12.3" },
+    { name = "pymodbus", marker = "python_full_version < '3.14'", specifier = "==3.8.3" },
+    { name = "pymodbus", marker = "python_full_version >= '3.14'", specifier = "==3.13.1" },
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-asyncio", marker = "python_full_version < '3.14'", specifier = ">=0.24.0,<1.0.0" },
     { name = "pytest-asyncio", marker = "python_full_version >= '3.14'", specifier = ">=1.4.0" },
@@ -3703,11 +3710,27 @@ wheels = [
 
 [[package]]
 name = "pymodbus"
-version = "3.11.4"
+version = "3.8.3"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/2a/af/bbb716301ab9c60f0702c3cdf72cc0e373286a5648fe16bc4431400489dc/pymodbus-3.11.4.tar.gz", hash = "sha256:6910e385cb6b2f983cd457e9ecee2ff580dbb23cf3d84aefec0845e71edd606a", size = 163422, upload-time = "2025-11-30T10:36:33.717Z" }
+resolution-markers = [
+    "python_full_version == '3.13.*'",
+    "python_full_version < '3.13'",
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f7/c7/95ad9774e7ba8547f52d657b09fee7fa02d87532866f561c6d2bb9068b8c/pymodbus-3.8.3.tar.gz", hash = "sha256:d886186bf7c3cc140f17e830919c23e4cc88334fbb91d6e5e1d7dd05860fe2c8", size = 158992, upload-time = "2025-01-05T20:38:32.59Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/02/80/84c32440949c77f2c201c38e5fa56fd8f19da31bf24df55bdbdaba67767c/pymodbus-3.11.4-py3-none-any.whl", hash = "sha256:89865929f53bd5e32b4076dde00ee86d9b8afb1686832ed74e69d55df22729c3", size = 166002, upload-time = "2025-11-30T10:36:31.992Z" },
+    { url = "https://files.pythonhosted.org/packages/26/93/e444458244d41d0050c481cd35d3adca14ccd8a45c5eba9b0b39b04a9ca2/pymodbus-3.8.3-py3-none-any.whl", hash = "sha256:68df4a8d32e14a9eca2277141e0e129c019b0c5ad3540c2fd69ae7df2b13a2fb", size = 160740, upload-time = "2025-01-05T20:38:30.031Z" },
+]
+
+[[package]]
+name = "pymodbus"
+version = "3.13.1"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.14.2'",
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c2/e4/68aa328d8c07583b1fe382f231d614bc1ebf3a86aa09db1a9c045c33c1df/pymodbus-3.13.1.tar.gz", hash = "sha256:7a74ea0a4eb4895f518b34de32915ba4fde216576e09deaf735a279a9281af4f", size = 166178, upload-time = "2026-06-13T17:02:09.885Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/df/84/cdd3f6af834dac9e3bfaeca1f37c4dbfd305943305670c48499950e4e1cd/pymodbus-3.13.1-py3-none-any.whl", hash = "sha256:820167a9c6a13d698d7ff49e8420f8fbbdd8fec3f75aacd46a35f4ab9a000144", size = 166529, upload-time = "2026-06-13T17:02:08.374Z" },
 ]
 
 [[package]]

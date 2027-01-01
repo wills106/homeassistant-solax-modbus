@@ -31,6 +31,7 @@ from .const import (
     BaseModbusSensorEntityDescription,
     descriptor_optional_depends,
     is_inputless_computed_sensor,
+    make_unique_id,
     matches_modbus_protocol,
 )
 from .debug import get_debug_setting
@@ -110,42 +111,6 @@ def empty_input_device_group_lambda() -> SimpleNamespace:
         readPreparation=None,
         readFollowUp=None,
     )
-
-
-def is_entity_enabled(
-    hass: HomeAssistant,
-    hub: Any,
-    descriptor: Any,
-    use_default: bool = False,
-    platform_name: str | None = None,
-) -> bool:
-    """Check if entity is enabled in registry."""
-    # simple test, more complex counterpart is should_register_be_loaded
-    unique_id_prefix = platform_name or hub._name
-    unique_id = f"{unique_id_prefix}_{descriptor.key}"
-    registry = er.async_get(hass)
-    entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
-    if entity_id:
-        entity_entry = registry.async_get(entity_id)
-        if entity_entry is None:
-            _LOGGER.debug("%s: is_entity_enabled: %s has no registry entry, returning False.", hub.name, entity_id)
-            return False
-        if entity_entry.disabled:
-            _LOGGER.debug("%s: is_entity_enabled: %s is disabled, returning False.", hub.name, entity_id)
-            return False
-        _LOGGER.debug("%s: is_entity_enabled: %s is enabled, returning True.", hub.name, entity_id)
-        return True  # Found an enabled entity, no need to check further
-
-    _LOGGER.info("%s: entity %s not found in registry", hub.name, unique_id)
-    if use_default:
-        _LOGGER.debug(
-            "%s: is_entity_enabled: %s not found in registry, returning default %s.",
-            hub.name,
-            unique_id,
-            descriptor.entity_registry_enabled_default,
-        )
-        return bool(descriptor.entity_registry_enabled_default)
-    return False
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> bool:
@@ -466,9 +431,9 @@ class SolaXModbusSensor(SensorEntity):
     ) -> None:
         """Initialize the sensor."""
         self._platform_name = platform_name
-        self._attr_device_info = device_info
         self._hub = hub
-        # self.entity_id = "sensor." + platform_name + "_" + description.key
+        self._attr_device_info = device_info
+        self._attr_unique_id = make_unique_id(platform_name, description)
         self.entity_description: BaseModbusSensorEntityDescription = description
         self._energy_dashboard_active = True
         self._computed_available = True
@@ -587,10 +552,6 @@ class SolaXModbusSensor(SensorEntity):
     def name(self) -> str:
         """Return the entity name (description name only — the device name provides context)."""
         return str(self.entity_description.name or self.entity_description.key)
-
-    @property
-    def unique_id(self) -> str | None:
-        return f"{self._platform_name}_{self.entity_description.key}"
 
     @property
     def native_value(self) -> Any:
@@ -992,6 +953,43 @@ class DailyDeltaEnergySensor(SolaXModbusSensor, RestoreEntity):
         return self._attr_extra_state_attributes or {}
 
 
+def is_entity_enabled(
+    hass: HomeAssistant,
+    hub: Any,
+    sensor: SolaXModbusSensor,
+    use_default: bool = False,
+) -> bool:
+    """Check if entity is enabled in registry."""
+    # simple test, more complex counterpart is should_register_be_loaded
+    unique_id = sensor.unique_id
+    if unique_id is None:
+        # Should never be the case, but if a sensor has no unique ID we shouldn't use it
+        return False
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+    if entity_id:
+        entity_entry = registry.async_get(entity_id)
+        if entity_entry is None:
+            _LOGGER.debug("%s: is_entity_enabled: %s has no registry entry, returning False.", hub.name, entity_id)
+            return False
+        if entity_entry.disabled:
+            _LOGGER.debug("%s: is_entity_enabled: %s is disabled, returning False.", hub.name, entity_id)
+            return False
+        _LOGGER.debug("%s: is_entity_enabled: %s is enabled, returning True.", hub.name, entity_id)
+        return True  # Found an enabled entity, no need to check further
+
+    _LOGGER.info("%s: entity %s not found in registry", hub.name, unique_id)
+    if use_default:
+        _LOGGER.debug(
+            "%s: is_entity_enabled: %s not found in registry, returning default %s.",
+            hub.name,
+            unique_id,
+            sensor.entity_description.entity_registry_enabled_default,
+        )
+        return bool(sensor.entity_description.entity_registry_enabled_default)
+    return False
+
+
 def entityToList(
     hub: Any,
     hub_name: str,
@@ -1069,7 +1067,7 @@ def entityToListSingle(
         device_info = hub.group_device_info(newdescr.device_group)
 
     # Check if this is a Riemann sum sensor
-    sensor: SensorEntity
+    sensor: SolaXModbusSensor
     if getattr(newdescr, "_is_riemann_sum_sensor", False):
         sensor = RiemannSumEnergySensor(
             hub_name,
@@ -1112,7 +1110,7 @@ def entityToListSingle(
     if newdescr.register < 0:  # entity without modbus address
         if newdescr.value_function and newdescr.internal:
             computedRegs[newdescr.key] = newdescr
-        elif not newdescr.value_function and is_entity_enabled(hub._hass, hub, newdescr, use_default=True, platform_name=hub_name):
+        elif not newdescr.value_function and is_entity_enabled(hub._hass, hub, sensor, use_default=True):
             _LOGGER.warning("%s: entity without modbus register address and without value_function found: %s", hub_name, newdescr.key)
     else:
         # target group

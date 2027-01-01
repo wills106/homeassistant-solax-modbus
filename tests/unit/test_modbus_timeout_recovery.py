@@ -507,6 +507,20 @@ async def test_protocol_error_during_read_retry_stops_recovery(recovery: Any, re
     assert recovery.transport.recovering is False
 
 
+async def test_read_can_skip_recovery_holdoff_if_requested(recovery: Any) -> None:
+    recovery.unit.read_holding_registers.side_effect = ModbusTimeoutError("timeout")
+    with pytest.raises(transport.CoreModbusUnitError, match="failed after reconnect and two retries"):
+        await recovery.transport.read("holding", 1, 3306, 7)
+    recovery.unit.read_holding_registers.side_effect = None
+    # Fails with hold-off
+    with pytest.raises(transport.CoreModbusBackoff):
+        await recovery.transport.read("holding", 1, 3306, 7)
+    assert recovery.transport.recovering is True
+    # Succeeds if skipping hold-off
+    await recovery.transport.read("holding", 1, 3306, 7, skip_recovery_holdoff=True)
+    assert recovery.transport.recovering is False
+
+
 @pytest.fixture
 async def reporting(recovery: Any) -> AsyncIterator[Any]:
     recovery.transport = transport.CoreModbusUnitTransport(

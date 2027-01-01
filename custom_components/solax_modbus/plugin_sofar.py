@@ -14,6 +14,7 @@ from homeassistant.const import (
     UnitOfEnergy,
     UnitOfFrequency,
     UnitOfPower,
+    UnitOfReactivePower,
     UnitOfTemperature,
     UnitOfTime,
 )
@@ -43,7 +44,6 @@ from custom_components.solax_modbus.const import (
     BaseModbusNumberEntityDescription,
     BaseModbusSelectEntityDescription,
     BaseModbusSensorEntityDescription,
-    UnitOfReactivePower,
     base_battery_config,
     plugin_base,
     value_function_2byte_timestamp,
@@ -120,7 +120,7 @@ ALLDEFAULT = 0  # should be equivalent to HYBRID | AC | GEN2 | GEN3 | GEN4 | X1 
 async def async_read_serialnr(hub: Any, address: int, swapbytes: bool) -> str | None:
     res = None
     try:
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7)
+        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7, skip_recovery_holdoff=True)
         if inverter_data is not None and not inverter_data.isError():
             raw = convert_from_registers(inverter_data.registers[0:7], DataType.STRING, "big")  # type: ignore[attr-defined]  # DataType enum dynamic
             res = raw.decode("ascii", errors="ignore") if isinstance(raw, (bytes, bytearray)) else str(raw)
@@ -226,6 +226,57 @@ def value_function_epscontrol(initval: Any, descr: Any, datadict: dict[str, Any]
             "eps_wait_time",
             0,  # Always 0 as this is a reserved function that should not be used.
         ),
+    ]
+
+
+# Power_Control (0x1105) bits: 0 = active power limit enable (0x1106), 1 = reactive power enable (0x1108),
+# 2 = reactive mode (0 = reactive power, 1 = power factor), 3 = SVG enable (reactive power support without PV power),
+# 4 = SVG reactive mode (0 = fixed reactive power).
+POWER_CONTROL_ACTIVE_ENABLE = 0x01
+REACTIVE_POWER_MODES: dict[str, int] = {
+    "Disabled": 0x00,
+    "Enabled": 0x02,
+    "Enabled + SVG": 0x0A,
+}
+
+
+def _power_limit_raw(value: Any) -> int | None:
+    """Convert an active power limit readback in percent to its 0.1 % register value."""
+    try:
+        raw = int(round(float(value) * 10))
+    except (TypeError, ValueError):
+        return None
+    return raw if 0 <= raw <= 1000 else None
+
+
+def value_function_reactive_power_control(initval: Any, descr: Any, datadict: dict[str, Any]) -> Any:
+    # 0x1105-0x1108 are written as one block, so the active power fields are written back as last read.
+    try:
+        power_control = int(datadict["power_control"])
+    except (KeyError, TypeError, ValueError):
+        power_control = None
+    export_limit = _power_limit_raw(datadict.get("active_power_export_limit"))
+    import_limit = _power_limit_raw(datadict.get("active_power_import_limit"))
+    if power_control is None or export_limit is None or import_limit is None:
+        _LOGGER.warning("Reactive power control not written: registers 0x1105-0x1107 have not been read yet")
+        return None
+
+    mode = datadict.get("reactive_power_mode")
+    if isinstance(mode, int) and mode in REACTIVE_POWER_MODES.values():
+        mode_bits = mode
+    else:
+        mode_bits = REACTIVE_POWER_MODES.get(str(mode), 0)
+    try:
+        setpoint = float(datadict.get("reactive_power_setpoint") or 0)
+    except (TypeError, ValueError):
+        setpoint = 0.0
+    reactive_power = max(-1000, min(1000, int(round(setpoint * 10)))) if mode_bits else 0
+
+    return [
+        (REGISTER_U16, (power_control & POWER_CONTROL_ACTIVE_ENABLE) | mode_bits),
+        (REGISTER_U16, export_limit),
+        (REGISTER_U16, import_limit),
+        (REGISTER_S16, reactive_power),
     ]
 
 
@@ -336,6 +387,20 @@ BUTTON_TYPES = [
         depends_on=[
             "feedin_limitation_mode",
             "feedin_max_power",
+        ],
+    ),
+    SofarModbusButtonEntityDescription(
+        name="Reactive Power: Update",
+        key="reactive_power_update",
+        register=0x1105,
+        allowedtypes=HYBRID | X3,
+        write_method=WRITE_MULTI_MODBUS,
+        icon="mdi:sine-wave",
+        value_function=value_function_reactive_power_control,
+        depends_on=[
+            "power_control",
+            "active_power_export_limit",
+            "active_power_import_limit",
         ],
     ),
     SofarModbusButtonEntityDescription(
@@ -458,6 +523,19 @@ NUMBER_TYPES = [
         prevent_update=True,
         write_method=WRITE_DATA_LOCAL,
         icon="mdi:transmission-tower-import",
+    ),
+    SofarModbusNumberEntityDescription(
+        name="Reactive Power: Setpoint",
+        key="reactive_power_setpoint",
+        native_unit_of_measurement=PERCENTAGE,
+        fmt="f",
+        native_min_value=-100,
+        native_max_value=100,
+        native_step=0.1,
+        initvalue=0,
+        allowedtypes=HYBRID | X3,
+        write_method=WRITE_DATA_LOCAL,
+        icon="mdi:sine-wave",
     ),
     SofarModbusNumberEntityDescription(
         name="EPS Wait Time",
@@ -598,6 +676,20 @@ SELECT_TYPES = [
         allowedtypes=HYBRID | PV | X1,
         write_method=WRITE_DATA_LOCAL,
         icon="mdi:transmission-tower-import",
+    ),
+    SofarModbusSelectEntityDescription(
+        name="Reactive Power: Mode",
+        key="reactive_power_mode",
+        register_data_type=REGISTER_U16,
+        option_dict={
+            0x00: "Disabled",
+            0x02: "Enabled",
+            0x0A: "Enabled + SVG",
+        },
+        initvalue=0,
+        allowedtypes=HYBRID | X3,
+        write_method=WRITE_DATA_LOCAL,
+        icon="mdi:sine-wave",
     ),
     # TIMING AND TOU DISABLED AS THESE ARE NOT WORKING
     # SofarModbusSelectEntityDescription(
@@ -3668,6 +3760,46 @@ SENSOR_TYPES: list[SofarModbusSensorEntityDescription] = [
         allowedtypes=HYBRID | PV,
     ),
     SofarModbusSensorEntityDescription(
+        name="Power Control",
+        key="power_control",
+        register=0x1105,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:sine-wave",
+        allowedtypes=HYBRID | X3,
+    ),
+    SofarModbusSensorEntityDescription(
+        name="Active Power Export Limit",
+        key="active_power_export_limit",
+        native_unit_of_measurement=PERCENTAGE,
+        register=0x1106,
+        scale=0.1,
+        rounding=1,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        allowedtypes=HYBRID | X3,
+    ),
+    SofarModbusSensorEntityDescription(
+        name="Active Power Import Limit",
+        key="active_power_import_limit",
+        native_unit_of_measurement=PERCENTAGE,
+        register=0x1107,
+        scale=0.1,
+        rounding=1,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        allowedtypes=HYBRID | X3,
+    ),
+    SofarModbusSensorEntityDescription(
+        name="Reactive Power Setting",
+        key="reactive_power_setting",
+        native_unit_of_measurement=PERCENTAGE,
+        register=0x1108,
+        register_data_type=REGISTER_S16,
+        scale=0.1,
+        rounding=1,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:sine-wave",
+        allowedtypes=HYBRID | X3,
+    ),
+    SofarModbusSensorEntityDescription(
         name="Charger Use Mode",
         key="charger_use_mode",
         register=0x1110,
@@ -3716,7 +3848,7 @@ SENSOR_TYPES: list[SofarModbusSensorEntityDescription] = [
     #     name = "Timing: Charge Start Time",
     #     key = "ro_timing_charge_start_time",
     #     register = 0x1113,
-    #     scale = value_function_sofartime,
+    #     scale = value_function_time_hhmm,
     #     entity_registry_enabled_default =  False,
     #     allowedtypes = HYBRID,
     #     icon = "mdi:battery-clock",
@@ -3725,7 +3857,7 @@ SENSOR_TYPES: list[SofarModbusSensorEntityDescription] = [
     #     name = "Timing: Charge End Time",
     #     key = "ro_timing_charge_end_time",
     #     register = 0x1114,
-    #     scale = value_function_sofartime,
+    #     scale = value_function_time_hhmm,
     #     entity_registry_enabled_default =  False,
     #     allowedtypes = HYBRID,
     #     icon = "mdi:battery-clock",
@@ -3734,7 +3866,7 @@ SENSOR_TYPES: list[SofarModbusSensorEntityDescription] = [
     #     name = "Timing: Discharge Start Time",
     #     key = "ro_timing_discharge_start_time",
     #     register = 0x1115,
-    #     scale = value_function_sofartime,
+    #     scale = value_function_time_hhmm,
     #     entity_registry_enabled_default =  False,
     #     allowedtypes = HYBRID,
     #     icon = "mdi:battery-clock",
@@ -3743,7 +3875,7 @@ SENSOR_TYPES: list[SofarModbusSensorEntityDescription] = [
     #     name = "Timing: Discharge End Time",
     #     key = "ro_timing_discharge_end_time",
     #     register = 0x1116,
-    #     scale = value_function_sofartime,
+    #     scale = value_function_time_hhmm,
     #     entity_registry_enabled_default =  False,
     #     allowedtypes = HYBRID,
     #     icon = "mdi:battery-clock",
@@ -3804,7 +3936,7 @@ SENSOR_TYPES: list[SofarModbusSensorEntityDescription] = [
     #     name = "TOU: Charge Start Time",
     #     key = "ro_tou_charge_start_time",
     #     register = 0x1122,
-    #     scale = value_function_sofartime,
+    #     scale = value_function_time_hhmm,
     #     entity_registry_enabled_default =  False,
     #     allowedtypes = HYBRID,
     #     icon = "mdi:battery-clock",
@@ -3813,7 +3945,7 @@ SENSOR_TYPES: list[SofarModbusSensorEntityDescription] = [
     #     name = "TOU: Charge End Time",
     #     key = "ro_tou_charge_end_time",
     #     register = 0x1123,
-    #     scale = value_function_sofartime,
+    #     scale = value_function_time_hhmm,
     #     entity_registry_enabled_default =  False,
     #     allowedtypes = HYBRID,
     #     icon = "mdi:battery-clock",

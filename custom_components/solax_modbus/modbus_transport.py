@@ -112,7 +112,7 @@ class ModbusTransport(Protocol):
     async def close(self) -> None:
         """Release the underlying transport."""
 
-    async def read(self, register_type: str, unit: int, address: int, count: int) -> Any:
+    async def read(self, register_type: str, unit: int, address: int, count: int, **kwargs: Any) -> Any:
         """Read holding or input registers."""
 
     async def write(self, unit: int, address: int, values: list[int], *, multiple: bool) -> Any:
@@ -172,7 +172,7 @@ class NativeModbusTransport:
                 if self._message_spacing:
                     self._last_request_end = monotonic()
 
-    async def read(self, register_type: str, unit: int, address: int, count: int) -> Any:
+    async def read(self, register_type: str, unit: int, address: int, count: int, **kwargs: Any) -> Any:
         kwargs = {ADDR_KW: unit} if unit is not None else {}
         async with self._paced_request():
             if register_type == "input":
@@ -269,7 +269,7 @@ class CoreModbusTransport:
         self._closed = True
         self._hub_ref = None
 
-    async def read(self, register_type: str, unit: int, address: int, count: int) -> Any:
+    async def read(self, register_type: str, unit: int, address: int, count: int, **kwargs: Any) -> Any:
         hub = self._resolve_hub()
         if hub is None or not self._hub_is_connected(hub):
             return None
@@ -532,9 +532,13 @@ class CoreModbusUnitTransport:
             self._summary_timer.cancel()
             self._summary_timer = None
 
-    async def read(self, register_type: str, unit: int, address: int, count: int) -> SerialModbusResponse | None:
+    async def read(self, register_type: str, unit: int, address: int, count: int, **kwargs: Any) -> SerialModbusResponse | None:
         if self._closed:
             return None
+        if kwargs.get("skip_recovery_holdoff"):
+            # Immediately recovery from any previous hold-off if requested. This is primarily used when
+            # searching for registers where a previous read was expected to fail and we don't want to wait.
+            self._recovery_succeeded()
         client = self._unit(unit)
         operation = client.read_input_registers if register_type == "input" else client.read_holding_registers
         registers = await self._request(
@@ -616,7 +620,7 @@ class UnavailableModbusTransport:
     async def close(self) -> None:
         return
 
-    async def read(self, register_type: str, unit: int, address: int, count: int) -> None:
+    async def read(self, register_type: str, unit: int, address: int, count: int, **kwargs: Any) -> None:
         return None
 
     async def write(self, unit: int, address: int, values: list[int], *, multiple: bool) -> None:

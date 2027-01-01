@@ -13,6 +13,7 @@ from homeassistant.const import (
     UnitOfEnergy,
     UnitOfFrequency,
     UnitOfPower,
+    UnitOfReactivePower,
     UnitOfTemperature,
 )
 from homeassistant.helpers.entity import EntityCategory  # type: ignore[attr-defined]  # HA stubs incomplete
@@ -42,13 +43,12 @@ from custom_components.solax_modbus.const import (
     BaseModbusSensorEntityDescription,
     BaseModbusSwitchEntityDescription,
     BaseModbusTimeEntityDescription,
-    UnitOfReactivePower,
     plugin_base,
     value_function_measured_power,
     value_function_pv_power_total,
     value_function_rtc_ymd_bytes,
-    value_function_sofartime,
     value_function_sync_rtc_ymd_bytes,
+    value_function_time_hhmm,
 )
 
 from .pymodbus_compat import DataType, convert_from_registers
@@ -162,7 +162,7 @@ async def async_read_serialnr(hub: Any, address: int) -> str | None:
     res = None
     inverter_data = None
     try:
-        inverter_data = await hub.async_read_input_registers(unit=hub._modbus_addr, address=address, count=7)
+        inverter_data = await hub.async_read_input_registers(unit=hub._modbus_addr, address=address, count=7, skip_recovery_holdoff=True)
         if inverter_data is not None and not inverter_data.isError():
             # Decode 7 registers (14 bytes) as string using clientless compat helper
             raw = convert_from_registers(inverter_data.registers[0:7], DataType.STRING, "big")  # type: ignore[attr-defined]  # DataType enum dynamic
@@ -1150,84 +1150,84 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     SolaXModbusSensorEntityDescription(
         key="charge_1_start",
         register=0x2580,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="charge_1_stop",
         register=0x2581,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="discharge_1_start",
         register=0x2582,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="discharge_1_stop",
         register=0x2583,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="charge_2_start",
         register=0x2584,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="charge_2_stop",
         register=0x2585,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="discharge_2_start",
         register=0x2586,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="discharge_2_stop",
         register=0x2587,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="charge_3_start",
         register=0x2588,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="charge_3_stop",
         register=0x2589,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="discharge_3_start",
         register=0x258A,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         key="discharge_3_stop",
         register=0x258B,
-        scale=value_function_sofartime,
+        scale=value_function_time_hhmm,
         allowedtypes=AC | HYBRID,
         internal=True,
     ),

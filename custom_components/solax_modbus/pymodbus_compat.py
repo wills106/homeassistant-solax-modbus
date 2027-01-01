@@ -319,3 +319,26 @@ else:
             return d.decode_string(len(regs) * 2)
         else:
             raise ValueError("Unsupported data_type: %s", dt)
+
+
+# ---------------- Exception response factory (pymodbus version tolerance) ---------
+# pymodbus renamed its exception response PDU across releases:
+#   <= 3.11: pymodbus.pdu.ExceptionResponse(function_code, exception_code, ...)
+#   >= 3.12: pymodbus.pdu.PDUexception(dev_id, function_code, exception_code)
+# Tests that need a rejected-write response should use this factory instead of
+# importing a concrete class, so they keep working across pymodbus versions.
+
+
+def make_exception_response(function_code: int, exception_code: int = 0, dev_id: int = 1) -> Any:
+    """Build a Modbus exception response PDU compatible with the installed pymodbus."""
+    import pymodbus.pdu as _pdu
+
+    exc_cls = getattr(_pdu, "ExceptionResponse", None) or getattr(_pdu, "PDUexception", None)
+    if exc_cls is None:  # pragma: no cover - unexpected pymodbus layouts
+        raise RuntimeError("No Modbus exception response class found in installed pymodbus")
+    try:
+        # New signature (pymodbus >= 3.12): PDUexception(dev_id, function_code, exception_code)
+        return exc_cls(dev_id=dev_id, function_code=function_code, exception_code=exception_code)
+    except TypeError:
+        # Old signature (pymodbus <= 3.11): ExceptionResponse(function_code, exception_code, ...)
+        return exc_cls(function_code=function_code, exception_code=exception_code)

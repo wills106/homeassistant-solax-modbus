@@ -8,13 +8,12 @@ from unittest.mock import AsyncMock
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
-from pymodbus.pdu import ExceptionResponse
 
 from custom_components.solax_modbus import SolaXModbusHub, plugin_sofar
 from custom_components.solax_modbus.button import SolaXModbusButton
 from custom_components.solax_modbus.const import DOMAIN, WRITE_MULTISINGLE_MODBUS
 from custom_components.solax_modbus.modbus_transport import NativeModbusTransport
-from custom_components.solax_modbus.pymodbus_compat import ADDR_KW
+from custom_components.solax_modbus.pymodbus_compat import ADDR_KW, make_exception_response
 
 
 @pytest.mark.asyncio
@@ -25,7 +24,7 @@ async def test_iv_curve_scan_writes_one_register_with_fc16(rejected: bool) -> No
     assert description.register == 0x1027
     assert description.command == 1
 
-    response = ExceptionResponse(function_code=16, exception_code=2) if rejected else SimpleNamespace(isError=lambda: False)
+    response = make_exception_response(function_code=16, exception_code=2) if rejected else SimpleNamespace(isError=lambda: False)
     client = SimpleNamespace(connected=True, write_register=AsyncMock(), write_registers=AsyncMock(return_value=response))
     hub = cast(Any, object.__new__(SolaXModbusHub))
     hub._name = "Sofar"

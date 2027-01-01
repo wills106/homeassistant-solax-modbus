@@ -34,6 +34,7 @@ from custom_components.solax_modbus.const import (
     REGISTER_U16,
     REGISTER_U32,
     REGISTER_WORDS,
+    SCAN_GROUP_FAST,
     TIME_OPTIONS_SEPARATE_REGISTERS,
     WRITE_MULTI_MODBUS,
     BaseModbusButtonEntityDescription,
@@ -96,6 +97,12 @@ ALLDEFAULT = 0  # should be equivalent to GEN1 | GEN2 | X1 | X3
 
 SENSOR_TYPES: list[Any] = []
 
+DEVICE_GROUP_NAMES: dict[str, str] = {
+    "pm": "Parallel",
+    "ems": "EMS/V2G",
+    "datahub": "Datahub",
+}
+
 # ====================== find inverter type and details ===========================================
 
 
@@ -104,7 +111,7 @@ async def async_read_serialnr(hub: Any, address: int) -> str | None:
     res = None
     try:
         _LOGGER.debug("%s: Attempting to read holding registers at 0x%x, count=7, unit=%s", hub.name, address, hub._modbus_addr)
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7)
+        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=address, count=7, skip_recovery_holdoff=True)
         if not inverter_data.isError():
             _LOGGER.debug("%s: Successfully read registers: %s", hub.name, inverter_data.registers[0:7])
             raw = convert_from_registers(inverter_data.registers[0:7], DataType.STRING, "big")  # type: ignore[attr-defined]  # Dynamic enum aliasing
@@ -2524,6 +2531,7 @@ SENSOR_TYPES_MAIN: list[SolaXEVChargerModbusSensorEntityDescription] = [
         rounding=2,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
         allowedtypes=X1,
     ),
     SolaXEVChargerModbusSensorEntityDescription(
@@ -2537,6 +2545,7 @@ SENSOR_TYPES_MAIN: list[SolaXEVChargerModbusSensorEntityDescription] = [
         rounding=2,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SolaXEVChargerModbusSensorEntityDescription(
@@ -2550,6 +2559,7 @@ SENSOR_TYPES_MAIN: list[SolaXEVChargerModbusSensorEntityDescription] = [
         rounding=2,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SolaXEVChargerModbusSensorEntityDescription(
@@ -2563,6 +2573,7 @@ SENSOR_TYPES_MAIN: list[SolaXEVChargerModbusSensorEntityDescription] = [
         rounding=2,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     # ---- 0x0015–0x0017  Grid powers L1 (A) / L2 (B) / L3 (C), S16, 1W ----
@@ -3484,10 +3495,6 @@ class solax_ev_charger_plugin(plugin_base):
             seriesnumber = "unknown"
 
         fw_version = await async_read_firmware(hub, 0x25)
-        # Version source for modbus_min/modbus_max gating:
-        #   GEN1 - firmware version (0x25), the key of the V3.6 version-matching table.
-        #   GEN2 - Modbus protocol version (0x78), replaced below once the generation is known.
-        hub.modbus_protocol_version = int(round(fw_version * 100)) if fw_version is not None else None
 
         # derive invertertupe from seriesnumber
         _LOGGER.debug("%s: Determining inverter type from serial number prefix", hub.name)
@@ -3583,20 +3590,24 @@ class solax_ev_charger_plugin(plugin_base):
             _LOGGER.error("unrecognized inverter type - serial number : %s", seriesnumber)
             _LOGGER.debug("%s: No match found for serial number prefix, returning type=0", hub.name)
 
-        # Parallel capability via 0x0107 (Is_support_parallel): 0xAA55 = supported.
-        # The parallel entities need both the capability and the Parallel Mode option,
-        # the same option that gates the parallel group on the inverter plugins.
-        if invertertype & GEN2:
+        # Only Gen1 uses firmware for version gating. HAC firmware and protocol versions are independent.
+        hub.modbus_protocol_version = None
+        if invertertype & GEN1 and fw_version is not None:
+            hub.modbus_protocol_version = int(round(fw_version * 100))
+        elif invertertype & GEN2:
             try:
                 version_data = await hub.async_read_input_registers(unit=hub._modbus_addr, address=0x0078, count=1)
                 if not version_data.isError() and version_data.registers[0] > 0:
                     hub.modbus_protocol_version = version_data.registers[0]
                     _LOGGER.info("%s: HAC Modbus protocol version %.2f (0x0078) used for version gating", hub.name, version_data.registers[0] / 100)
                 else:
-                    _LOGGER.info("%s: 0x0078 unavailable, version gating falls back to the firmware version", hub.name)
+                    _LOGGER.info("%s: 0x0078 unavailable, HAC Modbus protocol version unknown", hub.name)
             except Exception:
                 _LOGGER.debug("%s: Could not read 0x0078", hub.name, exc_info=True)
 
+        # Parallel capability via 0x0107 (Is_support_parallel): 0xAA55 = supported.
+        # The parallel entities need both the capability and the Parallel Mode option,
+        # the same option that gates the parallel group on the inverter plugins.
         read_pm = configdict.get(CONF_READ_PM, DEFAULT_READ_PM)
         if read_pm:
             invertertype |= PM_OPTION_TYPE
@@ -3662,6 +3673,7 @@ class solax_ev_charger_plugin(plugin_base):
 plugin_instance = solax_ev_charger_plugin(
     plugin_name="SolaX EV Charger",
     plugin_manufacturer="SolaX Power",
+    default_input_scangroup=SCAN_GROUP_FAST,
     SENSOR_TYPES=SENSOR_TYPES_MAIN,
     NUMBER_TYPES=NUMBER_TYPES,
     BUTTON_TYPES=BUTTON_TYPES,
@@ -3743,6 +3755,7 @@ plugin_instance = solax_ev_charger_plugin(
         ),
     ],
     TIME_TYPES=TIME_TYPES,
+    DEVICE_GROUP_NAMES=DEVICE_GROUP_NAMES,
     block_size=100,
     # order16=Endian.BIG,
     order32="little",

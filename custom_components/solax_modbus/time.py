@@ -18,6 +18,7 @@ from .const import (
     WRITE_MULTISINGLE_MODBUS,
     WRITE_SINGLE_MODBUS,
     BaseModbusTimeEntityDescription,
+    make_unique_id,
     matches_active_when,
     matches_modbus_protocol,
 )
@@ -83,7 +84,7 @@ class SolaXModbusTimeEntity(TimeEntity):
         self._hub = hub
         self._modbus_addr = modbus_addr
         self._attr_device_info = device_info
-        # self.entity_id = "time." + platform_name + "_" + time_info.key
+        self._attr_unique_id = make_unique_id(platform_name, time_info)
         self._name = time_info.name
         self._key = time_info.key
         self._register = time_info.register
@@ -196,10 +197,6 @@ class SolaXModbusTimeEntity(TimeEntity):
     def name(self) -> str:
         """Return the entity name (description name only — the device name provides context)."""
         return str(self._name or self._key)
-
-    @property
-    def unique_id(self) -> str | None:
-        return f"{self._platform_name}_{self._key}"
 
     async def async_set_value(self, value: datetime_time | None) -> None:
         """Set the time value (required by Home Assistant time component)."""
