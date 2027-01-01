@@ -9958,7 +9958,6 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         register=0x1DD,
         register_type=REG_INPUT,
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
-        entity_registry_enabled_default=False,
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:information",
     ),
@@ -10015,7 +10014,8 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         value_function=value_function_pm_battery_capacity,
         device_group="pm",
-        depends_on=["battery_capacity", "pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge", "pm_inverter_count", "parallel_setting"],
+        depends_on=["parallel_setting", "pm_inverter_count"],
+        optional_depends_on=["battery_capacity", "pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge"],
         allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
     ),
     SolaXModbusSensorEntityDescription(
