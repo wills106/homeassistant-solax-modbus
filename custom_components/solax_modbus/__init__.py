@@ -18,7 +18,7 @@ from typing import Any, cast
 
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import (
     CONF_HOST,
     CONF_NAME,
@@ -40,6 +40,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_platform as ep
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import async_track_time_interval
@@ -488,6 +489,26 @@ async def async_cleanup_disabled_devices(hass: HomeAssistant, entry: ConfigEntry
         if not configdict.get(option, default):
             _LOGGER.info("%s: removing device %s - option %s is disabled", hub.name, device_entry.name, option)
             dev_registry.async_remove_device(device_entry.id)
+
+
+async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEntry, device_entry: dr.DeviceEntry) -> bool:
+    """Allow deleting a device in the UI once no running entity of this entry belongs to it.
+
+    A device the hub still serves keeps at least one live entity and stays protected.
+    Devices left behind with only restored registry entries, e.g. one registered
+    under an identifier the integration no longer uses, can be removed; Home
+    Assistant then removes their entities as well.
+    """
+    if entry.state is not ConfigEntryState.LOADED:
+        return False
+    live_entity_ids = {
+        entity_id
+        for platform in ep.async_get_platforms(hass, DOMAIN)
+        if platform.config_entry is not None and platform.config_entry.entry_id == entry.entry_id
+        for entity_id in platform.entities
+    }
+    device_entities = er.async_entries_for_device(er.async_get(hass), device_entry.id, include_disabled_entities=True)
+    return not any(entity.entity_id in live_entity_ids for entity in device_entities)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
