@@ -268,30 +268,6 @@ def _ensure_hub_data(hub: Any) -> dict[str, Any]:
     return data
 
 
-async def async_read_modbus_protocol_version(hub: Any) -> int:
-    """Read the Modbus protocol document version used for register-map gating."""
-    data = _ensure_hub_data(hub)
-    version = 0
-    inverter_data = None
-    try:
-        inverter_data = await hub.async_read_holding_registers(unit=hub._modbus_addr, address=0x82, count=1)
-        if inverter_data is not None and not inverter_data.isError():
-            version = int(inverter_data.registers[0])
-    except Exception:
-        _LOGGER.debug("%s: attempt to read Modbus protocol version failed data: %s", hub.name, inverter_data, exc_info=True)
-
-    if 0 < version < 1000:
-        hub.modbus_protocol_version = version
-        data["modbus_protocol_version"] = version
-        _LOGGER.info("%s: Modbus protocol document version detected: %s", hub.name, version)
-        return version
-
-    hub.modbus_protocol_version = None
-    data.pop("modbus_protocol_version", None)
-    _LOGGER.debug("%s: Modbus protocol document version unavailable", hub.name)
-    return 0
-
-
 async def async_read_inverter_firmware_info(hub: Any) -> int:
     """Read early firmware metadata used for device info and protocol-specific register maps."""
     data = _ensure_hub_data(hub)
@@ -2027,13 +2003,6 @@ def value_function_software_version_g3(initval: int, descr: Any, datadict: dict[
         f"ARM v{value_function_firmware_major_default(datadict.get('firmware_arm_major'), 3)}."
         f"{value_str_default(datadict.get('firmware_arm_minor'), '??'):>02}"
     )
-
-
-def value_function_modbus_protocol_version(datadict: dict[str, Any]) -> int:
-    try:
-        return int(datadict.get("modbus_protocol_version") or 0)
-    except (TypeError, ValueError):
-        return 0
 
 
 def value_function_software_version_mic(initval: int, descr: Any, datadict: dict[str, Any]) -> str | None:
