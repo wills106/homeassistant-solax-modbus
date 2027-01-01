@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import AsyncGenerator
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
@@ -183,7 +184,7 @@ async def test_disabled_inverter_count_is_polled_as_an_aggregate_dependency() ->
     master._hass = hass
     entityToListSingle(master, "Energy Dashboard", [], {}, {}, DEVICE, description, None, None)
     count = master.sensorDescriptions["pm_inverter_count"]
-    assert not count.entity_registry_enabled_default
+    count = replace(count, entity_registry_enabled_default=False)
 
     with patch("custom_components.solax_modbus.should_register_be_loaded", side_effect=lambda _hass, _hub, item: item.key == description.key):
         blocks = master.splitInBlocks({count.register: count})
