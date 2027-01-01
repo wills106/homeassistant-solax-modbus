@@ -1811,7 +1811,7 @@ def value_function_pm_battery_capacity(initval: int, descr: Any, datadict: dict[
     # Master SoC sets initial value. This sets the default should none of the slaves be contactable or not in parallel mode
     battery_capacity: int = datadict.get("battery_capacity") or 0
     parallel_setting = datadict.get("parallel_setting", "Free")
-    if parallel_setting == "Free":
+    if parallel_setting in ("Free", "Slave"):
         return battery_capacity
     # If we are in parallel mode, then find the minimum SoC across slave devices too
     count: int = datadict.get("pm_inverter_count") or 0
