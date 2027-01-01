@@ -562,7 +562,6 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
 
     # Get power measurements
     measured_power = datadict.get("measured_power", 0)  # Grid power (positive = import, negative = export)
-    battery_capacity = datadict.get("battery_capacity", 0) or 0
     battery_min_soc = datadict.get("selfuse_discharge_min_soc", 10)
 
     # Parallel mode support: Use PM power if in parallel mode and we're the Master
@@ -571,6 +570,7 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
     if parallel_setting == "Master":
         # Use PM (Parallel Mode) total calculated sensors
         _LOGGER.debug("[Mode1 Remote Control] Parallel mode detected (Master). Using PM sensors")
+        battery_capacity = datadict.get("pm_battery_capacity", 0) or 0
         pv_power = datadict.get("pm_total_pv_power", 0)
         inverter_power = datadict.get("pm_total_inverter_power", 0)
         battery_power_charge = datadict.get("pm_battery_power_charge", 0)
@@ -582,6 +582,7 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
     else:
         # Single inverter mode - use individual values
         _LOGGER.debug("[Mode1 Remote Control] Single inverter mode: Using individual sensors")
+        battery_capacity = datadict.get("battery_capacity", 0) or 0
         pv_power = datadict.get("pv_power_total", 0)
         inverter_power = datadict.get("inverter_power", 0)
         battery_power_charge = datadict.get("battery_power_charge", 0)
@@ -883,55 +884,51 @@ def autorepeat_function_remotecontrol_recompute(initval: int, descr: Any, datadi
     return {"action": WRITE_MULTI_MODBUS, "data": res}
 
 
-def autorepeat_bms_charge(datadict: dict[str, Any], battery_capacity: float, max_charge_soc: float, available: float) -> tuple[int, int, int, int]:
-    # Determines max rate for charging battery
+def autorepeat_bms_charge(
+    datadict: dict[str, Any], battery_capacity: float, soc_limit: float, requested_power: float, charging: bool = True
+) -> tuple[int, int, int, int]:
+    # Determines max rate for charging or discharging the battery
 
-    # User cap (% of BMS max charge power).
-    factor_pct = datadict.get("export_first_battery_charge_limit_8_9", 100)
+    # Limits are set based on the parallel mode and whether charging or discharging
+    is_parallel = datadict.get("parallel_setting", "Free") != "Free"
+    if charging:
+        rate_limit_key = "remotecontrol_battery_charge_limit_8_9"
+        power_limit_key = "pm_charge_power_limit" if is_parallel else "battery_max_charge_power"
+    else:
+        rate_limit_key = "remotecontrol_battery_discharge_limit_8_9"
+        power_limit_key = "pm_discharge_power_limit" if is_parallel else "battery_max_discharge_power"
+
+    # User cap (% of BMS max power).
+    factor_pct = datadict.get(rate_limit_key, 100)
     try:
         f = max(0.0, min(1.0, float(factor_pct) / 100.0))
     except Exception:
         f = 1.0
 
-    # Near full charge rate limit
-    chargeable_soc = max(0, max_charge_soc - battery_capacity)
-    if chargeable_soc <= 4:
-        # For last few % of charge, further reduce the rate limit to account
-        # for non-ideal charging curves and reduce battery wear
-        f = f * (float(chargeable_soc + 2.0) / 6.0)
+    # Check battery max (dis)charge power
+    bms_cap_w = datadict.get(power_limit_key, 0)
 
-    # Determine battery max charge power
-    if datadict.get("parallel_setting", "Free") != "Free":
-        # For parallel, use the PM charge power limit
-        bms_cap_w = datadict.get("pm_charge_power_limit", 0)
-    else:
-        # Otherwise try first reading limit from total sensor
-        bms_cap_w = datadict.get("battery_max_charge_power", None)
-        if not isinstance(bms_cap_w, (int, float)) or bms_cap_w <= 0:
-            # If not available, try summing individual BMS estimates
-            bms_1_cap_w = datadict.get("bms_max_charge", None) or 0
-            bms_2_cap_w = datadict.get("bms_2_max_charge", None) or 0
-            bms_cap_w = bms_1_cap_w + bms_2_cap_w
-        if bms_cap_w <= 0:
-            # If still not found, failback guess using default voltage and max charge current
-            bms_cap_w = datadict.get("battery_charge_max_current", 20) * 360
-        bms_cap_w = int(bms_cap_w)
+    # For last few % of charge, taper the charge to avoid blowing past
+    # the target when using high charge rates.
+    remaining_soc = max(0, soc_limit - battery_capacity if charging else battery_capacity - soc_limit)
+    if remaining_soc <= 4:
+        f = f * (float(remaining_soc + 2.0) / 6.0)
 
     # Cap BMS charge to user defined percentage. f is in range 0-1 so this is always same or lower
     pct_cap_w = int(f * bms_cap_w)
 
-    # If battery can be charged
-    if battery_capacity < max_charge_soc:
-        # Limit to charge rate to lesser of the available
+    # If not at SoC limit
+    if remaining_soc > 0:
+        # Limit to (dis)charge rate to lesser of the available
         # power and the %age capped charge limit.
-        max_charge = int(max(0, pct_cap_w))
-        desired_charge = int(max(0, min(available, pct_cap_w)))
+        max_power = int(max(0, pct_cap_w))
+        selected_power = int(max(0, min(requested_power, pct_cap_w)))
     else:
-        # Can't charge the battery
-        max_charge = 0
-        desired_charge = 0
+        # Can't (dis)charge the battery
+        max_power = 0
+        selected_power = 0
 
-    return desired_charge, max_charge, bms_cap_w, pct_cap_w
+    return selected_power, max_power, bms_cap_w, pct_cap_w
 
 
 def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, datadict: dict[str, Any]) -> dict[str, Any]:
@@ -957,10 +954,10 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
     setpvlimit = datadict.get("remotecontrol_pv_power_limit", 10000)
     pushmode_power = datadict.get("remotecontrol_push_mode_power_8_9", 0)
     target_soc = datadict.get("remotecontrol_target_soc_8_9", 95)
-    min_discharge_soc = max(datadict.get("remotecontrol_minimum_soc_8_9", 10), datadict.get("selfuse_discharge_min_soc", 10))
+    min_discharge_soc = datadict.get("selfuse_discharge_min_soc", 10)
+    max_charge_soc = datadict.get("battery_charge_upper_soc", 100)
     import_limit = datadict.get("remotecontrol_import_limit", 20000)
     measured_power = datadict.get("measured_power") or 0
-    battery_capacity = datadict.get("battery_capacity") or 0
     rc_timeout = datadict.get("remotecontrol_timeout", 2)
     timeout_motion = datadict.get("remotecontrol_timeout_next_motion", "VPP Off")
     filter_steps = datadict.get("remotecontrol_smoothing_factor") or DEFAULT_FILTER_SMOOTING_FACTOR
@@ -971,6 +968,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
     if parallel_setting == "Master":
         # Use PM (Parallel Mode) total calculated sensors
         _LOGGER.debug("[Mode8 Remote Control] Parallel mode detected (Master). Using PM sensors")
+        battery_capacity = datadict.get("pm_battery_capacity", 0) or 0
         pv = datadict.get("pm_total_pv_power", 0)
         inverter_power = datadict.get("pm_total_inverter_power", 0)
         battery_charge = datadict.get("pm_battery_power_charge", 0)
@@ -984,6 +982,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
     else:
         # Single inverter mode - use individual values
         _LOGGER.debug("[Mode8 Remote Control] Single inverter mode: Using individual sensors")
+        battery_capacity = datadict.get("battery_capacity") or 0
         pv = datadict.get("pv_power_total", 0)
         inverter_power = datadict.get("inverter_power", 0)
         battery_charge = int(datadict.get("battery_power_charge", 0) or 0)
@@ -1015,7 +1014,16 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
     )
 
     if power_control == "Mode 8 - PV and BAT control - Duration":
-        pvlimit = setpvlimit  # import capping is done later
+        # Attempts to control the battery rate and PV limit directly
+        pvlimit = setpvlimit
+        # Limit the requested battery based on reported power capabilities.
+        if pushmode_power < 0:
+            # Charging. Request rate upto BMS limit charging towards maximum SoC
+            desired_charge, *_ = autorepeat_bms_charge(datadict, battery_capacity, max_charge_soc, -pushmode_power)
+            pushmode_power = -desired_charge
+        else:
+            # Discharging. Request rate upto BMS limit discharging towards minimum SoC
+            pushmode_power, *_ = autorepeat_bms_charge(datadict, battery_capacity, min_discharge_soc, pushmode_power, False)
     elif power_control == "Negative Injection Price":
         # --- Negative Injection Price (Mode 8 custom) ---
         # Controller goals:
@@ -1027,7 +1035,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         #    output to prevent further charging and export.
 
         # SOC bounds
-        max_charge_soc = min(target_soc, datadict.get("battery_charge_upper_soc", 100))
+        max_charge_soc = min(target_soc, max_charge_soc)
         charge_soc_hysteresis = datadict.get("negative_injection_battery_hysteresis", 2)
         # bias towards import
         export_target = int(datadict.get("negative_injection_bias_w", -50) or -50)
@@ -1043,7 +1051,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
 
         # Debug inputs
         _LOGGER.debug(
-            "[Mode8 Negative Injection] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW measured_power=%sW imp_lim=%sW soc=%s%% min_soc=%s%% max_soc=%s%% cur_pvlimit=%sW last_push=%sW battery_charge=%sW",
+            "[Mode8 Negative Injection] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW measured_power=%sW imp_lim=%sW soc=%s%% max_soc=%s%% cur_pvlimit=%sW last_push=%sW battery_charge=%sW",
             pv,
             houseload,
             houseload_alt,
@@ -1051,7 +1059,6 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             measured_power,
             import_limit,
             battery_capacity,
-            min_discharge_soc,
             max_charge_soc,
             cur_pvlimit,
             cur_push,
@@ -1127,17 +1134,15 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             # Note this is only reached if pvlimit has been restored to above the house load by
             # the limited pv path and we therefore have insufficient PV to cover the load.
             deficit = export_target - pv - grid_balance
-            if battery_capacity > min_discharge_soc:
-                desired_push = min(deficit, 30000)
-                pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
-            else:
-                desired_push = 0
-                pushmode_power = 0
+            desired_push, max_discharge, bms_cap_w, pct_cap_w = autorepeat_bms_charge(datadict, battery_capacity, min_discharge_soc, deficit, False)
+            pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
             _LOGGER.debug(
-                "[Mode8 Negative Injection] deficit: deficit=%sW export_target=%sW soc=%s%% desired_push=%sW -> chosen_push=%sW",
+                "[Mode8 Negative Injection] deficit: deficit=%sW export_target=%sW within_bms=%sW bms_cap≈%sW pct_cap=%sW -> desired=%sW actual=%sW",
                 deficit,
                 export_target,
-                battery_capacity,
+                max_discharge,
+                bms_cap_w,
+                pct_cap_w,
                 desired_push,
                 pushmode_power,
             )
@@ -1145,7 +1150,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         # Disables PV and charges as fast as possible from the grid
         pvlimit = 0
         # Set maximum charge limit, respecting optional target SoC
-        max_charge_soc = min(target_soc, datadict.get("battery_charge_upper_soc", 100))
+        max_charge_soc = min(target_soc, max_charge_soc)
         # Determine currently requested charge rate to allow filtering
         cur_push = (-battery_charge) if (cur_push := datadict.get("remotecontrol_current_pushmode_power", None)) is None else cur_push
         current_charge = -cur_push
@@ -1189,13 +1194,12 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         cur_push = (-battery_charge) if (cur_push := datadict.get("remotecontrol_current_pushmode_power", None)) is None else cur_push
         # Debug inputs
         _LOGGER.debug(
-            "[Mode8 Feedin Priority] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW soc=%s%% min_soc=%s%% last_push=%sW battery_charge=%sW",
+            "[Mode8 Feedin Priority] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW soc=%s%% last_push=%sW battery_charge=%sW",
             pv,
             houseload,
             houseload_alt,
             generator_power,
             battery_capacity,
-            min_discharge_soc,
             cur_push,
             battery_charge,
         )
@@ -1208,27 +1212,25 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             # In deficit, request only enough from the battery to make up for insufficient PV
             export_deadband_w = int(datadict.get("export_feedback_deadband_w", 50) or 50)
             deficit = export_deadband_w - pv - grid_balance
-            if battery_capacity > min_discharge_soc:
-                desired_push = min(deficit, 30000)
-                pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
-                # Safety: do not discharge above the instantaneous deficit.
-                if pushmode_power > deficit:
-                    _LOGGER.debug(
-                        "[Mode8 Feedin Priority] clamp discharge to deficit: push=%sW -> %sW (pv=%sW hl/gen=%sW)",
-                        pushmode_power,
-                        deficit,
-                        pv,
-                        -grid_balance,
-                    )
-                    pushmode_power = deficit
-            else:
-                desired_push = 0
-                pushmode_power = 0
+            desired_push, max_discharge, bms_cap_w, pct_cap_w = autorepeat_bms_charge(datadict, battery_capacity, min_discharge_soc, deficit, False)
+            pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
+            # Safety: do not discharge above the instantaneous deficit.
+            if pushmode_power > deficit:
+                _LOGGER.debug(
+                    "[Mode8 Feedin Priority] clamp discharge to deficit: push=%sW -> %sW (pv=%sW hl/gen=%sW)",
+                    pushmode_power,
+                    deficit,
+                    pv,
+                    -grid_balance,
+                )
+                pushmode_power = deficit
 
             _LOGGER.debug(
-                "[Mode8 Feedin Priority] deficit: deficit=%sW soc=%s%% desired_push=%sW -> chosen_push=%sW",
+                "[Mode8 Feedin Priority] deficit=%sW within_bms=%sW bms_cap≈%sW pct_cap=%sW -> desired=%sW actual=%sW",
                 deficit,
-                battery_capacity,
+                max_discharge,
+                bms_cap_w,
+                pct_cap_w,
                 desired_push,
                 pushmode_power,
             )
@@ -1239,9 +1241,6 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         # --- Battery No-Discharge (Mode 8 custom)
         # Split PV surplus into (a) battery charging up to charge rate limit (b) grid export if any excess
         # In deficit (house load > PV), prevent battery discharge, making up difference by importing from grid
-
-        # SOC bounds
-        max_charge_soc = datadict.get("battery_charge_upper_soc", 100)
 
         # Local copies
         pushmode_bias = pushmode_power  # Use requested push power as a bias for the battery charge rate (e.g. to allow trickle charge)
@@ -1326,7 +1325,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         #    this limit is allocated to the battery charge rather than being limited.
 
         # SOC bounds
-        max_charge_soc = min(target_soc, datadict.get("battery_charge_upper_soc", 100))
+        max_charge_soc = min(target_soc, max_charge_soc)
         # Keep a small gap below the inverter's own export cap so our loop does not
         # constantly fight the inverter's internal export limiter.
         export_margin_w = int(datadict.get("export_first_export_margin_w", 150) or 0)
@@ -1341,7 +1340,7 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
 
         # Debug inputs
         _LOGGER.debug(
-            "[Mode8 Export-First] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW, measured_power=%sW exp_lim=%sW export_margin=%sW inverter_limit=%sW soc=%s%% min_soc=%s%% max_soc=%s%% cur_pvlimit=%sW last_push=%sW battery_charge=%sW",
+            "[Mode8 Export-First] inputs pv=%sW hl=%sW hl_alt=%sW (using hl_alt) generator=%sW, measured_power=%sW exp_lim=%sW export_margin=%sW inverter_limit=%sW soc=%s%% max_soc=%s%% cur_pvlimit=%sW last_push=%sW battery_charge=%sW",
             pv,
             houseload,
             houseload_alt,
@@ -1351,7 +1350,6 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
             export_margin_w,
             inverter_limit,
             battery_capacity,
-            min_discharge_soc,
             max_charge_soc,
             cur_pvlimit,
             cur_push,
@@ -1408,27 +1406,25 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         else:
             # Deficit path: discharge battery up to the current house deficit (if SOC allows).
             deficit = export_deadband_w - grid_balance - pv
-            if battery_capacity > min_discharge_soc:
-                desired_push = min(deficit, 30000)
-                pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
-                # Safety: do not discharge above the instantaneous deficit.
-                if pushmode_power > deficit:
-                    _LOGGER.debug(
-                        "[Mode8 Export-First] clamp discharge to deficit: push=%sW -> %sW (pv=%sW balance=%sW)",
-                        pushmode_power,
-                        deficit,
-                        pv,
-                        grid_balance,
-                    )
-                    pushmode_power = deficit
-            else:
-                desired_push = 0
-                pushmode_power = 0
+            desired_push, max_discharge, bms_cap_w, pct_cap_w = autorepeat_bms_charge(datadict, battery_capacity, min_discharge_soc, deficit, False)
+            pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
+            # Safety: do not discharge above the instantaneous deficit.
+            if pushmode_power > deficit:
+                _LOGGER.debug(
+                    "[Mode8 Export-First] clamp discharge to deficit: push=%sW -> %sW (pv=%sW balance=%sW)",
+                    pushmode_power,
+                    deficit,
+                    pv,
+                    grid_balance,
+                )
+                pushmode_power = deficit
 
             _LOGGER.debug(
-                "[Mode8 Export-First] deficit: deficit=%sW soc=%s%% desired_push=%sW -> chosen_push=%sW",
+                "[Mode8 Export-First] deficit: deficit=%sW within_bms=%sW bms_cap≈%sW pct_cap=%sW -> desired=%sW actual=%sW",
                 deficit,
-                battery_capacity,
+                max_discharge,
+                bms_cap_w,
+                pct_cap_w,
                 desired_push,
                 pushmode_power,
             )
@@ -1459,19 +1455,18 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         pushmode_power = 0  # +ve = discharge, -ve = charge
 
         # SOC bounds
-        max_charge_soc = min(target_soc, datadict.get("battery_charge_upper_soc", 100))
+        max_charge_soc = min(target_soc, max_charge_soc)
 
         # Determine currently requested charge rate to allow filtering
         cur_push = (-battery_charge) if (cur_push := datadict.get("remotecontrol_current_pushmode_power", None)) is None else cur_push
         # Debug inputs
         _LOGGER.debug(
-            "[Mode8 Grid Control] inputs grid_target=%sW pv=%sW hl=%sW hl_alt=%sW (using hl_alt) soc=%s%% min_soc=%s%% max_soc=%s%% last_push=%sW battery_charge=%sW",
+            "[Mode8 Grid Control] inputs grid_target=%sW pv=%sW hl=%sW hl_alt=%sW (using hl_alt) soc=%s%% max_soc=%s%% last_push=%sW battery_charge=%sW",
             grid_target,
             pv,
             houseload,
             houseload_alt,
             battery_capacity,
-            min_discharge_soc,
             max_charge_soc,
             cur_push,
             battery_charge,
@@ -1502,17 +1497,15 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         else:
             # Deficit, discharge the battery where possible
             deficit = power_balance
-            if battery_capacity > min_discharge_soc:
-                desired_push = min(deficit, 30000)
-                pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
-            else:
-                desired_push = 0
-                pushmode_power = 0
+            desired_push, max_discharge, bms_cap_w, pct_cap_w = autorepeat_bms_charge(datadict, battery_capacity, min_discharge_soc, deficit, False)
+            pushmode_power = autorepeat_setpoint_filter(cur_push, desired_push, filter_steps)
 
             _LOGGER.debug(
-                "[Mode8 Grid Control] discharge: deficit=%sW soc=%s%% desired_push=%sW -> chosen_push=%sW",
+                "[Mode8 Grid Control] discharge: deficit=%sW within_bms=%sW bms_cap≈%sW pct_cap=%sW -> desired=%sW actual=%sW",
                 deficit,
-                battery_capacity,
+                max_discharge,
+                bms_cap_w,
+                pct_cap_w,
                 desired_push,
                 pushmode_power,
             )
@@ -1531,9 +1524,10 @@ def autorepeat_function_powercontrolmode8_recompute(initval: int, descr: Any, da
         _LOGGER.debug("import shaving: old_pushmode_power:%sW new pushmode_power:%sW", old_pushmode_power, pushmode_power)
 
     # If commanding a discharge, but the battery capacity is at minimum
-    if pushmode_power > 0 and battery_capacity <= min_discharge_soc:
+    clamp_soc_limit = max(min_discharge_soc, datadict.get("remotecontrol_minimum_soc_8_9", 10))
+    if pushmode_power > 0 and battery_capacity <= clamp_soc_limit:
         # Then stop pushing.
-        _LOGGER.debug("minimum soc limiter: requested pushmode_power:%sW but clamping to 0W", pushmode_power)
+        _LOGGER.debug("[Mode8] Battery is at configured Minimum SoC (%s%%). Requested %sW has been clamped to 0W", clamp_soc_limit, pushmode_power)
         pushmode_power = 0
 
     # res sequence only valid for mode 8 and  submodes of mode 8
@@ -1812,6 +1806,22 @@ def value_function_pm_total_pv_power(initval: int, descr: Any, datadict: dict[st
     return int(pv_power_1 + pv_power_2)
 
 
+def value_function_pm_battery_capacity(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Calculate battery capacity % in parallel mode (minimum across all inverters)."""
+    # Master SoC sets initial value. This sets the default should none of the slaves be contactable or not in parallel mode
+    battery_capacity: int = datadict.get("battery_capacity") or 0
+    parallel_setting = datadict.get("parallel_setting", "Free")
+    if parallel_setting == "Free":
+        return battery_capacity
+    # If we are in parallel mode, then find the minimum SoC across slave devices
+    count: int = datadict.get("pm_inverter_count") or 0
+    for idx, slave_key in enumerate(("battery_capacity", "pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge")):
+        slave_capacity = datadict.get(slave_key)
+        if idx < count - 1 and slave_capacity is not None:
+            battery_capacity = min(battery_capacity, slave_capacity)
+    return battery_capacity
+
+
 def value_function_pm_total_house_load(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
     """
     Calculate total house load in parallel mode with delta correction.
@@ -1910,29 +1920,41 @@ def battery_capacity_dependencies(data: dict[str, Any], active: set[str]) -> tup
 
 
 def _bms_charge_dependencies(
-    data: dict[str, Any], active: set[str], voltage: str, current: str, peer_voltage: str | None = None
+    data: dict[str, Any], active: set[str], charge: bool, voltage: str, current: str, peer_voltage: str | None = None
 ) -> tuple[set[str], set[str]]:
     """Keep the current fallback's peer voltage in the accepted-input lease."""
     required = {voltage}
     if data.get(current) is not None:
         required.add(current)
     else:
-        required.add("battery_charge_max_current")
+        required.add("battery_charge_max_current" if charge else "battery_discharge_max_current")
         if peer_voltage is not None and peer_voltage in active:
             required.add(peer_voltage)
     return required, set()
 
 
 def bms_charge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
-    return _bms_charge_dependencies(data, active, "battery_voltage_charge", "bms_charge_max_current")
+    return _bms_charge_dependencies(data, active, True, "battery_voltage_charge", "bms_charge_max_current")
+
+
+def bms_discharge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
+    return _bms_charge_dependencies(data, active, False, "battery_voltage_charge", "bms_discharge_max_current")
 
 
 def bms_1_charge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
-    return _bms_charge_dependencies(data, active, "battery_1_voltage_charge", "bms_charge_max_current", "battery_2_voltage_charge")
+    return _bms_charge_dependencies(data, active, True, "battery_1_voltage_charge", "bms_charge_max_current", "battery_2_voltage_charge")
+
+
+def bms_1_discharge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
+    return _bms_charge_dependencies(data, active, False, "battery_1_voltage_charge", "bms_discharge_max_current", "battery_2_voltage_charge")
 
 
 def bms_2_charge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
-    return _bms_charge_dependencies(data, active, "battery_2_voltage_charge", "bms_2_charge_max_current", "battery_1_voltage_charge")
+    return _bms_charge_dependencies(data, active, True, "battery_2_voltage_charge", "bms_2_charge_max_current", "battery_1_voltage_charge")
+
+
+def bms_2_discharge_dependencies(data: dict[str, Any], active: set[str]) -> tuple[set[str], set[str]]:
+    return _bms_charge_dependencies(data, active, False, "battery_2_voltage_charge", "bms_2_discharge_max_current", "battery_1_voltage_charge")
 
 
 def value_function_battery_capacity_gen5(initval: int, descr: Any, datadict: dict[str, Any]) -> int | None:
@@ -2073,51 +2095,88 @@ def value_function_battery_voltage_cell_difference(initval: int, descr: Any, dat
     return float(datadict.get("cell_voltage_high", 0)) - float(datadict.get("cell_voltage_low", 0))
 
 
-def value_function_bms_max_charge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
-    """Calculate maximum charge power for Battery 1 sensors."""
-    batt_v1 = datadict.get("battery_voltage_charge", None) or 0
-    batt_a1 = datadict.get("bms_charge_max_current", None)
-    if batt_a1 is None:
+def _value_function_bms_max_power(
+    datadict: dict[str, Any], voltage: str, bms_current: str, limit_current: str, alt_voltage: str | None = None
+) -> int:
+    batt_v = datadict.get(voltage) or 0
+    batt_a = datadict.get(bms_current)
+    if batt_a is None:
         # If BMS sensor is unavailable, fail back to total charge current
-        batt_a1 = datadict.get("battery_charge_max_current", 20)
-    # Calculate battery 1 max charge power
-    return int(batt_v1 * batt_a1)
+        batt_at = datadict.get(limit_current, 20)
+        # Check for dual-battery case
+        if alt_voltage is not None:
+            # Note if we have two batteries (other battery has voltage) then total
+            # is split equally across both batteries.
+            batt_v_alt = datadict.get(alt_voltage)
+            if batt_v_alt is None or batt_v_alt <= 0:
+                batt_a = batt_at
+            else:
+                batt_a = batt_at / 2
+        else:
+            batt_a = batt_at
+    # Calculate battery max charge power
+    return int(batt_v * batt_a)
+
+
+def value_function_bms_max_charge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Calculate maximum charge power for single battery systems."""
+    return _value_function_bms_max_power(datadict, "battery_voltage_charge", "bms_charge_max_current", "battery_charge_max_current")
+
+
+def value_function_bms_max_discharge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Calculate maximum discharge power for single battery systems."""
+    return _value_function_bms_max_power(datadict, "battery_voltage_charge", "bms_discharge_max_current", "battery_discharge_max_current")
 
 
 def value_function_bms_1_max_charge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
     """Calculate maximum charge power for Battery 1 sensors."""
-    batt_v1 = datadict.get("battery_1_voltage_charge", None) or 0
-    batt_a1 = datadict.get("bms_charge_max_current", None)
-    if batt_a1 is None:
-        # If BMS sensor is unavailable, fail back to total charge current
-        batt_at = datadict.get("battery_charge_max_current", 20)
-        # Note if we have two batteries (battery 2 has voltage) then total
-        # is split equally across both batteries.
-        batt_v2 = datadict.get("battery_2_voltage_charge", None)
-        if batt_v2 is None or batt_v2 <= 0:
-            batt_a1 = batt_at
-        else:
-            batt_a1 = batt_at / 2
-    # Calculate battery 1 max charge power
-    return int(batt_v1 * batt_a1)
+    return _value_function_bms_max_power(
+        datadict, "battery_1_voltage_charge", "bms_charge_max_current", "battery_charge_max_current", "battery_2_voltage_charge"
+    )
+
+
+def value_function_bms_1_max_discharge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Calculate maximum discharge power for Battery 1 sensors."""
+    return _value_function_bms_max_power(
+        datadict, "battery_1_voltage_charge", "bms_discharge_max_current", "battery_discharge_max_current", "battery_2_voltage_charge"
+    )
 
 
 def value_function_bms_2_max_charge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
-    """Calculate maximum charge power for Battery 1 sensors."""
-    batt_v2 = datadict.get("battery_2_voltage_charge", None) or 0
-    batt_a2 = datadict.get("bms_2_charge_max_current", None)
-    if batt_a2 is None:
-        # If BMS sensor is unavailable, fail back to total charge current
-        batt_at = datadict.get("battery_charge_max_current", 20)
-        # Note if we have two batteries (battery 1 has voltage) then total
-        # is split equally across both batteries.
-        batt_v1 = datadict.get("battery_1_voltage_charge", None)
-        if batt_v1 is None or batt_v1 <= 0:
-            batt_a2 = batt_at
-        else:
-            batt_a2 = batt_at / 2
-    # Calculate battery 2 max charge power
-    return int(batt_v2 * batt_a2)
+    return _value_function_bms_max_power(
+        datadict, "battery_2_voltage_charge", "bms_2_charge_max_current", "battery_charge_max_current", "battery_1_voltage_charge"
+    )
+
+
+def value_function_bms_2_max_discharge(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Calculate maximum discharge power for Battery 2 sensors."""
+    return _value_function_bms_max_power(
+        datadict, "battery_2_voltage_charge", "bms_2_discharge_max_current", "battery_discharge_max_current", "battery_1_voltage_charge"
+    )
+
+
+def value_function_battery_max_charge_power(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Pick the correct sensor for maximum total charge power"""
+    # Default to the max power sensor if available (filtering idle mode overflows)
+    max_power = datadict.get("battery_max_charge_power_raw") or 0
+    if 0 < max_power < 0xFFF0:
+        return max_power
+    # Otherwise the sum of individual battery stack powers
+    bms_1_power = datadict.get("bms_max_charge") or 0
+    bms_2_power = datadict.get("bms_2_max_charge") or 0
+    return bms_1_power + bms_2_power
+
+
+def value_function_battery_max_discharge_power(initval: int, descr: Any, datadict: dict[str, Any]) -> int | float:
+    """Pick the correct sensor for maximum total discharge power"""
+    # Default to the max power sensor if available (filtering idle mode overflows)
+    max_power = datadict.get("battery_max_discharge_power_raw") or 0
+    if 0 < max_power < 0xFFF0:
+        return max_power
+    # Otherwise the sum of individual battery stack powers
+    bms_1_power = datadict.get("bms_max_discharge") or 0
+    bms_2_power = datadict.get("bms_2_max_discharge") or 0
+    return bms_1_power + bms_2_power
 
 
 # ================================= Button Declarations ============================================================
@@ -2142,7 +2201,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         icon="mdi:battery-clock",
         value_function=autorepeat_function_remotecontrol_recompute,
         autorepeat="remotecontrol_autorepeat_duration",
-        depends_on=["battery_capacity", "measured_power"],
+        depends_on=["measured_power"],
         autorepeat_control="remotecontrol_power_control",
         autorepeat_dependencies=(
             "parallel_setting",
@@ -2159,8 +2218,8 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
             "generator_power",
         ),
         autorepeat_parallel_dependencies={
-            "Free": ("pv_power_total", "inverter_power", "battery_power_charge", "house_load"),
-            "Master": ("pm_total_pv_power", "pm_total_inverter_power", "pm_battery_power_charge", "pm_total_house_load"),
+            "Free": ("battery_capacity", "pv_power_total", "inverter_power", "battery_power_charge", "house_load"),
+            "Master": ("pm_battery_capacity", "pm_total_pv_power", "pm_total_inverter_power", "pm_battery_power_charge", "pm_total_house_load"),
         },
         autorepeat_cadence=("measured_power", "pv_power_total", "inverter_power", "pm_total_inverter_power"),
     ),
@@ -2174,7 +2233,7 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
         icon="mdi:battery-clock",
         value_function=autorepeat_function_powercontrolmode8_recompute,
         autorepeat="remotecontrol_autorepeat_duration",
-        depends_on=["battery_capacity", "measured_power"],
+        depends_on=["measured_power"],
         autorepeat_control="remotecontrol_power_control_mode",
         autorepeat_dependencies=(
             "parallel_setting",
@@ -2182,23 +2241,28 @@ BUTTON_TYPES: Sequence["SolaxModbusButtonEntityDescription"] = [
             "battery_charge_upper_soc",
             "export_control_user_limit",
         ),
-        autorepeat_optional_dependencies=(
-            "generator_power",
-            "battery_max_charge_power",
-            "bms_max_charge",
-            "bms_2_max_charge",
-        ),
+        autorepeat_optional_dependencies=("generator_power",),
         autorepeat_parallel_dependencies={
             "Free": (
+                "battery_capacity",
+                "battery_max_charge_power",
+                "battery_max_discharge_power",
                 "inverter_power",
                 "pv_power_total",
                 "battery_power_charge",
                 "house_load",
                 "house_load_alt",
-                "battery_charge_max_current",
                 "inverter_power_type",
             ),
-            "Master": ("pm_charge_power_limit", "pm_total_pv_power", "pm_total_inverter_power", "pm_battery_power_charge", "pm_total_house_load"),
+            "Master": (
+                "pm_battery_capacity",
+                "pm_charge_power_limit",
+                "pm_discharge_power_limit",
+                "pm_total_pv_power",
+                "pm_total_inverter_power",
+                "pm_battery_power_charge",
+                "pm_total_house_load",
+            ),
         },
         autorepeat_cadence=("measured_power", "pv_power_total", "inverter_power", "battery_power_charge"),
     ),
@@ -2650,8 +2714,24 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         suggested_display_precision=0,
     ),
     SolaxModbusNumberEntityDescription(
-        name="Battery Charge Limit (Mode 8)",
-        key="export_first_battery_charge_limit_8_9",
+        name="Battery Max Charge Power Limit (Mode 8)",
+        key="remotecontrol_battery_charge_limit_8_9",
+        unique_id_key="export_first_battery_charge_limit_8_9",
+        device_group="vpp",
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
+        native_min_value=0,
+        native_max_value=100,
+        native_step=1,
+        native_unit_of_measurement=PERCENTAGE,
+        initvalue=100,
+        register_data_type=REGISTER_U16,
+        write_method=WRITE_DATA_LOCAL,
+        fmt="i",
+        suggested_display_precision=0,
+    ),
+    SolaxModbusNumberEntityDescription(
+        name="Battery Max Discharge Power Limit (Mode 8)",
+        key="remotecontrol_battery_discharge_limit_8_9",
         device_group="vpp",
         allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | VPP,
         native_min_value=0,
@@ -8968,75 +9048,22 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Battery Max Charge Power",
-        key="battery_max_charge_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
+        key="battery_max_charge_power_raw",
         register=0xA2,
         register_type=REG_INPUT,
         register_data_type=REGISTER_U32,
         scan_group=SCAN_GROUP_DEFAULT,
         allowedtypes=HYBRID | GEN4 | GEN5 | GEN6,
-        icon="mdi:battery-charging-high",
+        internal=True,
     ),
     SolaXModbusSensorEntityDescription(
-        name="Battery Max Discharge Power",
-        key="battery_max_discharge_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
+        key="battery_max_discharge_power_raw",
         register=0xA4,
         register_type=REG_INPUT,
         register_data_type=REGISTER_U32,
         scan_group=SCAN_GROUP_DEFAULT,
         allowedtypes=HYBRID | GEN4 | GEN5 | GEN6,
-        icon="mdi:battery-charging-low",
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="Battery Max Charge Rate",
-        key="bms_max_charge",
-        value_function=value_function_bms_max_charge,
-        depends_on=["battery_voltage_charge"],
-        depends_on_any=[
-            ("bms_charge_max_current", "battery_charge_max_current"),
-        ],
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        scan_group=SCAN_GROUP_DEFAULT,
-        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4,
-        icon="mdi:battery-charging-high",
-        dependency_selector=bms_charge_dependencies,
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="Battery 1 Max Charge Rate",
-        key="bms_max_charge",
-        value_function=value_function_bms_1_max_charge,
-        depends_on=["battery_1_voltage_charge", "battery_2_voltage_charge"],
-        depends_on_any=[("bms_charge_max_current", "battery_charge_max_current")],
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        scan_group=SCAN_GROUP_DEFAULT,
-        allowedtypes=AC | HYBRID | GEN5 | GEN6,
-        icon="mdi:battery-charging-high",
-        dependency_selector=bms_1_charge_dependencies,
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="Battery 2 Max Charge Rate",
-        key="bms_2_max_charge",
-        value_function=value_function_bms_2_max_charge,
-        depends_on=["battery_2_voltage_charge", "battery_1_voltage_charge"],
-        depends_on_any=[("bms_2_charge_max_current", "battery_charge_max_current")],
-        native_unit_of_measurement=UnitOfPower.WATT,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        scan_group=SCAN_GROUP_DEFAULT,
-        rounding=3,
-        allowedtypes=AC | HYBRID | GEN5 | GEN6,
-        icon="mdi:battery-charging-high",
-        dependency_selector=bms_2_charge_dependencies,
+        internal=True,
     ),
     SolaXModbusSensorEntityDescription(
         name="Meter 2 Measured Power",
@@ -9981,6 +10008,17 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         icon="mdi:home-lightning-bolt",
     ),
     SolaXModbusSensorEntityDescription(
+        name="Battery Capacity",
+        key="pm_battery_capacity",
+        native_unit_of_measurement=PERCENTAGE,
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_function=value_function_pm_battery_capacity,
+        device_group="pm",
+        depends_on=["battery_capacity", "pm_i2_battery_capacity_charge", "pm_i3_battery_capacity_charge", "pm_inverter_count", "parallel_setting"],
+        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6 | PM,
+    ),
+    SolaXModbusSensorEntityDescription(
         name="Total PV Power",
         key="pm_total_pv_power",
         native_unit_of_measurement=UnitOfPower.WATT,
@@ -10712,6 +10750,126 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
     # Computed
     #
     #####
+    SolaXModbusSensorEntityDescription(
+        name="Battery Max Charge Power",
+        key="battery_max_charge_power",
+        value_function=value_function_battery_max_charge_power,
+        depends_on=[],
+        depends_on_any=[
+            ("battery_max_charge_power_raw", "bms_max_charge", "bms_2_max_charge"),
+        ],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4 | GEN5 | GEN6,
+        icon="mdi:battery-charging-high",
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="Battery Max Discharge Power",
+        key="battery_max_discharge_power",
+        value_function=value_function_battery_max_discharge_power,
+        depends_on=[],
+        depends_on_any=[
+            ("battery_max_discharge_power_raw", "bms_max_discharge", "bms_2_max_discharge"),
+        ],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4 | GEN5 | GEN6,
+        icon="mdi:battery-charging-low",
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS Max Charge Power",
+        key="bms_max_charge",
+        value_function=value_function_bms_max_charge,
+        depends_on=["battery_voltage_charge"],
+        depends_on_any=[
+            ("bms_charge_max_current", "battery_charge_max_current"),
+        ],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_charge_dependencies,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS Max Discharge Power",
+        key="bms_max_discharge",
+        value_function=value_function_bms_max_discharge,
+        depends_on=["battery_voltage_charge"],
+        depends_on_any=[
+            ("bms_discharge_max_current", "battery_discharge_max_current"),
+        ],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_discharge_dependencies,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS 1 Max Charge Power",
+        key="bms_max_charge",
+        value_function=value_function_bms_1_max_charge,
+        depends_on=["battery_1_voltage_charge", "battery_2_voltage_charge"],
+        depends_on_any=[("bms_charge_max_current", "battery_charge_max_current")],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN5 | GEN6,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_1_charge_dependencies,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS 1 Max Discharge Power",
+        key="bms_max_discharge",
+        value_function=value_function_bms_1_max_discharge,
+        depends_on=["battery_1_voltage_charge", "battery_2_voltage_charge"],
+        depends_on_any=[("bms_discharge_max_current", "battery_discharge_max_current")],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        allowedtypes=AC | HYBRID | GEN5 | GEN6,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_1_discharge_dependencies,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS 2 Max Charge Power",
+        key="bms_2_max_charge",
+        value_function=value_function_bms_2_max_charge,
+        depends_on=["battery_2_voltage_charge", "battery_1_voltage_charge"],
+        depends_on_any=[("bms_2_charge_max_current", "battery_charge_max_current")],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        rounding=3,
+        allowedtypes=AC | HYBRID | GEN5 | GEN6,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_2_charge_dependencies,
+    ),
+    SolaXModbusSensorEntityDescription(
+        name="BMS 2 Max Discharge Power",
+        key="bms_2_max_discharge",
+        value_function=value_function_bms_2_max_discharge,
+        depends_on=["battery_2_voltage_charge", "battery_1_voltage_charge"],
+        depends_on_any=[("bms_2_discharge_max_current", "battery_discharge_max_current")],
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        scan_group=SCAN_GROUP_DEFAULT,
+        rounding=3,
+        allowedtypes=AC | HYBRID | GEN5 | GEN6,
+        icon="mdi:battery-charging-high",
+        dependency_selector=bms_2_discharge_dependencies,
+    ),
     SolaXModbusSensorEntityDescription(
         name="Grid Feed-in Power",
         key="measured_power",
@@ -13866,6 +14024,7 @@ ENERGY_DASHBOARD_MAPPING = EnergyDashboardMapping(
         # Battery SoC %
         EnergyDashboardSensorMapping(
             source_key="battery_capacity",
+            source_key_pm="pm_battery_capacity",
             target_key="battery_soc",
             name="Battery SoC",
             allowedtypes=AC | HYBRID | GEN2 | GEN3 | GEN4 | GEN5 | GEN6,
