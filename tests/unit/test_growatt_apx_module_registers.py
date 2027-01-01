@@ -2,13 +2,12 @@ from unittest.mock import AsyncMock, call, patch
 
 import pytest
 
-from custom_components.solax_modbus.const import CONF_READ_DCB, CONF_READ_EPS, REG_HOLDING, REG_INPUT, REGISTER_U16, REGISTER_U32
+from custom_components.solax_modbus.const import CONF_READ_DCB, CONF_READ_EPS, CONF_READ_VPP, REG_HOLDING, REG_INPUT, REGISTER_U16, REGISTER_U32
 from custom_components.solax_modbus.plugin_growatt import (
     APX_BMS_INPUT,
     FIRMWARE_PREFIX_TYPES,
     GEN4,
     HYBRID,
-    NO_VPP,
     SENSOR_TYPES,
     SERIAL_PREFIX_TYPES,
     X1,
@@ -32,7 +31,7 @@ def _matching_module1_descriptions(serial_number: str) -> dict[str, GrowattModbu
     return descriptions
 
 
-@pytest.mark.parametrize("serial_number", ["DLP1234567", "TSS0F4L1234", "AL1.0Z1234"])
+@pytest.mark.parametrize("serial_number", ["DLP1234567", "TSS0F4L1234", "AL1.0Z1234", "EGRKG61234"])
 def test_apx_bms1_module1_uses_input_registers(serial_number: str) -> None:
     expected_input_registers = {
         "bms_1_module_1_status": 5080,
@@ -115,14 +114,12 @@ async def test_al1_firmware_fallback_selects_module1_input_layout(mock_hub: Mock
     read = AsyncMock(wraps=mock_hub.async_read_holding_registers)
     with patch.object(mock_hub, "async_read_holding_registers", read):
         inverter_type = await plugin_instance.create_hub_instance().async_determineInverterType(
-            mock_hub, {CONF_READ_EPS: False, CONF_READ_DCB: False}
+            mock_hub, {CONF_READ_EPS: False, CONF_READ_DCB: False, CONF_READ_VPP: False}
         )
 
-    assert inverter_type == HYBRID | GEN4 | X1 | APX_BMS_INPUT | NO_VPP
+    assert inverter_type == HYBRID | GEN4 | X1 | APX_BMS_INPUT
     assert mock_hub.seriesnumber == firmware
-    assert read.await_args_list == [call(unit=1, address=address, count=5, skip_recovery_holdoff=True) for address in (3001, 209, 23, 9)] + [
-        call(unit=1, address=30099, count=1)
-    ]
+    assert read.await_args_list == [call(unit=1, address=address, count=5, skip_recovery_holdoff=True) for address in (3001, 209, 23, 9)]
     descriptions = _matching_module1_descriptions(firmware)
     assert descriptions["bms_1_module_1_soc"].depends_on == ["register_5081"]
     for key, register in (("register_5081", 5081), ("bms_1_module_2_status", 5120), ("bms_1_module_2_volt", 5123)):
