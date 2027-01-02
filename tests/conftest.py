@@ -21,6 +21,7 @@ class MockModbusResponse:
 class MockHub:
     def __init__(self, name: str = "MockHub", modbus_addr: int = 1) -> None:
         self.name = name
+        self.data: dict[str, Any] = {}
         self._modbus_addr = modbus_addr
         self.seriesnumber: str | None = None
         self._read_side_effects: dict[tuple[int, int, int], MockModbusResponse] = {}  # Map (unit, address, count) -> MockModbusResponse

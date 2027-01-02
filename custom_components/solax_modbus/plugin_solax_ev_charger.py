@@ -201,6 +201,13 @@ def value_function_closed_is_on(initval: Any, descr: Any, datadict: dict[str, An
     return None
 
 
+def validate_register_data(descr: BaseModbusSensorEntityDescription, value: Any, datadict: dict[str, Any]) -> Any:
+    """Some X3-HAC-22 chargers report 3 (6 kW) instead of 2 (22 kW) at 0x21."""
+    if descr.key == "power_rating" and value == 3 and datadict.get("_x3_hac_22"):
+        return 2
+    return value
+
+
 def value_function_rated_current(initval: Any, descr: Any, datadict: dict[str, Any]) -> float | None:
     """Rated charging current of the charger, derived from its power and phase type.
 
@@ -212,6 +219,9 @@ def value_function_rated_current(initval: Any, descr: Any, datadict: dict[str, A
     32 A unit, which watts/(phases*230) would truncate to 31 A); combinations
     without an established nameplate fall back to the derived value.
     """
+    # The X3-HAC-22 is rated at 32 A on either one or three phases.
+    if datadict.get("_x3_hac_22") and datadict.get("power_rating") == "22 kW":
+        return 32.0
     phases = 3 if datadict.get("phase_type") == "Three Phase" else 1
     documented: dict[tuple[str, int], int] = {
         ("4.6 kW", 1): 20,
@@ -3495,6 +3505,9 @@ class solax_ev_charger_plugin(plugin_base):
             seriesnumber = "unknown"
 
         fw_version = await async_read_firmware(hub, 0x25)
+
+        # The input registers can be polled before the serial number sensor.
+        hub.data["_x3_hac_22"] = seriesnumber.startswith("5030M")
 
         # derive invertertupe from seriesnumber
         _LOGGER.debug("%s: Determining inverter type from serial number prefix", hub.name)
