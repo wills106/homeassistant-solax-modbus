@@ -4204,7 +4204,7 @@ SWITCH_TYPES: Sequence["SolaXModbusSwitchEntityDescription"] = [
         register=0x62,
         sensor_key="selfuse_night_charge_enable",
         value_function=value_function_enable_disable,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         icon="mdi:dip-switch",
     ),
     #####
