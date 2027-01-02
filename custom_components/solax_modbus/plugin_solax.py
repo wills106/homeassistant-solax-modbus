@@ -3121,7 +3121,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_step=1,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=NumberDeviceClass.CURRENT,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | X1,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | X1,
     ),
     SolaxModbusNumberEntityDescription(
         name="Main Breaker Current Limit",
@@ -3133,7 +3133,7 @@ NUMBER_TYPES: Sequence["SolaxModbusNumberEntityDescription"] = [
         native_step=1,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         device_class=NumberDeviceClass.CURRENT,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5 | X3,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6 | X3,
     ),
     SolaxModbusNumberEntityDescription(
         name="Grid Bias Power",
@@ -4204,7 +4204,7 @@ SWITCH_TYPES: Sequence["SolaXModbusSwitchEntityDescription"] = [
         register=0x62,
         sensor_key="selfuse_night_charge_enable",
         value_function=value_function_enable_disable,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         icon="mdi:dip-switch",
     ),
     #####
@@ -5798,7 +5798,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         name="Main Breaker Current Limit",
         key="main_breaker_current_limit",
         register=0xD7,
-        allowedtypes=AC | HYBRID | GEN4 | GEN5,
+        allowedtypes=AC | HYBRID | GEN4 | GEN5 | GEN6,
         internal=True,
     ),
     SolaXModbusSensorEntityDescription(
@@ -7541,21 +7541,7 @@ SENSOR_TYPES_MAIN: list[SolaXModbusSensorEntityDescription] = [
         },
         scan_group=SCAN_GROUP_DEFAULT,
         register_type=REG_INPUT,
-        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5,
-        icon="mdi:state-machine",
-    ),
-    SolaXModbusSensorEntityDescription(
-        name="BMS Connect State",
-        key="bms_connect_state",
-        entity_registry_enabled_default=False,
-        register=0x17,
-        scale={
-            0: "Connected",
-            1: "Disconnected",
-        },
-        scan_group=SCAN_GROUP_DEFAULT,
-        register_type=REG_INPUT,
-        allowedtypes=AC | HYBRID | GEN6,
+        allowedtypes=AC | HYBRID | GEN3 | GEN4 | GEN5 | GEN6,
         icon="mdi:state-machine",
     ),
     SolaXModbusSensorEntityDescription(
